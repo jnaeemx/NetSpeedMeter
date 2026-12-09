@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sk Md Jannatul Naeem
 """Build the website from website/ into _site/ for GitHub Pages.
 
 - inserts the shared header and footer (website/_partials/)

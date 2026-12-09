@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Sk Md Jannatul Naeem
+ */
 /* Unit tests for the update helpers. Runs on any OS:
  *   cc -std=c11 -DNSM_PARSE_ONLY -Isrc tests/test_update.c src/update.c -o test_update && ./test_update
  */

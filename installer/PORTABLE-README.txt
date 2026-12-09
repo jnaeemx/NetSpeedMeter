@@ -24,3 +24,4 @@ Privacy: the app reads your PC's own network counters and sends no
 personal data. It only contacts GitHub for updates.
 
 Copyright (c) 2026 Sk Md Jannatul Naeem. Licensed under the MIT License (see LICENSE.txt).
+Third-party notices: see THIRD-PARTY-NOTICES.txt.

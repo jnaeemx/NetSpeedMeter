@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Sk Md Jannatul Naeem
+ */
 /*
  * Updates for Net Speed Meter (see update.h).
  *

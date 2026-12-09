@@ -137,3 +137,7 @@ Free code signing provided by [SignPath.io](https://signpath.io), certificate by
 ## License
 
 Copyright © 2026 Sk Md Jannatul Naeem. Released under the [MIT License](LICENSE): free to use, change and share.
+
+The downloads also contain small parts of other open-source projects (the mingw-w64 runtime and GCC helper routines in the app, NSIS in the installer). Their licenses and notices are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which is also included with the installer and the portable zip. The icon, logo and all pictures were made for this project by the scripts in [assets/](assets).
+
+Windows is a trademark of the Microsoft group of companies. Net Speed Meter is an independent project and is not affiliated with or endorsed by Microsoft.

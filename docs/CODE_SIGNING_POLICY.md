@@ -10,7 +10,7 @@ Only files built from this repository's public source code by its GitHub Actions
 - `NetSpeedMeter-Setup.exe` (the installer)
 
 Nothing built elsewhere, and no third-party binaries, are signed with the project's certificate.
-The project has no third-party code: it uses only the C runtime and Windows system libraries.
+The program's own code is all in this repository. The only third-party parts in the signed files are the compiler's runtime start-up code (mingw-w64, GCC) in the app and NSIS in the installer, all open source; they are listed with their licenses in [THIRD-PARTY-NOTICES.txt](../THIRD-PARTY-NOTICES.txt).
 
 ## Team roles
 

@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Sk Md Jannatul Naeem
+ */
 /*
  * Net Speed Meter — a tiny always-on download/upload speed widget for Windows 10/11.
  *
@@ -841,7 +844,8 @@ static void ShowAbout(HWND hwnd)
         L"Updates: new versions install automatically (change this under Updates).\n\n"
         L"Privacy: speeds are read from this PC's own network counters. No personal data is "
         L"sent; the app contacts GitHub only for updates.\n\n"
-        L"Copyright \x00A9 2026 " APP_AUTHOR L". Free and open source (MIT License).";
+        L"Copyright \x00A9 2026 " APP_AUTHOR L". Free and open source (MIT License).\n"
+        L"Includes open-source parts from mingw-w64 and GCC; see THIRD-PARTY-NOTICES.txt.";
     MessageBoxIndirectW(&p);
 }
 

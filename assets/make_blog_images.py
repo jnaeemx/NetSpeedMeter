@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sk Md Jannatul Naeem
 """Make the 1200 x 630 cover pictures for blog posts (shown in the blog list and
 when a post is shared on WhatsApp, Facebook, X, LinkedIn, Discord ...).
 

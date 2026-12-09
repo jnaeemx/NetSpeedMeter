@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sk Md Jannatul Naeem
 """Make the website's images from the app icon design.
 
 Writes into website/: favicon.ico, icon-32.png, icon-192.png, icon-512.png,

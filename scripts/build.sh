@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sk Md Jannatul Naeem
 # Build Net Speed Meter for 64-bit Windows.
 #
 # Works on Linux, WSL and GitHub Actions (MinGW-w64 cross compiler + NSIS),
@@ -88,6 +90,7 @@ build_installer() {
     [[ -f "$exe" ]] || { echo "error: $exe not found (run 'scripts/build.sh exe' first)" >&2; exit 1; }
     mkdir -p "$DIST" "$BUILD"
     crlf_copy "$ROOT/LICENSE" "$BUILD/LICENSE.txt"
+    crlf_copy "$ROOT/THIRD-PARTY-NOTICES.txt" "$BUILD/THIRD-PARTY-NOTICES.txt"
     local url=""
     [[ -n "$REPO" ]] && url="https://github.com/$REPO"
     echo "==> Building installer"
@@ -97,6 +100,7 @@ build_installer() {
         -DSRCEXE="$exe" \
         -DROOT="$ROOT" \
         -DLICENSE_FILE="$BUILD/LICENSE.txt" \
+        -DNOTICES_FILE="$BUILD/THIRD-PARTY-NOTICES.txt" \
         -DPROJECT_URL="$url" \
         -DOUTFILE="$DIST/NetSpeedMeter-Setup.exe" \
         "$ROOT/installer/installer.nsi"
@@ -111,9 +115,10 @@ build_portable() {
     rm -rf "$stage" && mkdir -p "$stage"
     cp "$exe" "$stage/NetSpeedMeter.exe"
     crlf_copy "$ROOT/LICENSE" "$stage/LICENSE.txt"
+    crlf_copy "$ROOT/THIRD-PARTY-NOTICES.txt" "$stage/THIRD-PARTY-NOTICES.txt"
     crlf_copy "$ROOT/installer/PORTABLE-README.txt" "$stage/README.txt"
     rm -f "$DIST/NetSpeedMeter-Portable.zip"
-    (cd "$stage" && zip -q -X "$DIST/NetSpeedMeter-Portable.zip" NetSpeedMeter.exe LICENSE.txt README.txt)
+    (cd "$stage" && zip -q -X "$DIST/NetSpeedMeter-Portable.zip" NetSpeedMeter.exe LICENSE.txt THIRD-PARTY-NOTICES.txt README.txt)
     # The app on its own: what the portable version's built-in updater downloads.
     cp "$exe" "$DIST/NetSpeedMeter.exe"
     echo "==> Portable zip"

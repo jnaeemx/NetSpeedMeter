@@ -93,12 +93,32 @@
             <li>Open <b>Settings › Network &amp; internet › Wi-Fi</b> and choose your hotspot's <b>properties</b>.</li>
             <li>Turn on <b>Metered connection</b>.</li>
           </ol>
-          <p>Windows remembers the setting for that network, so it applies every time you connect to the same hotspot. What changes:</p>
-          <ul>
-            <li>Some Windows updates are no longer downloaded and installed automatically.</li>
-            <li>OneDrive pauses syncing automatically (unless you've changed that in its settings).</li>
-            <li>Apps that respect the setting use less data in the background.</li>
-          </ul>
+          <p>Windows remembers the setting for that network, so it applies every time you connect to the same hotspot. Here's what it does, and what it leaves to you:</p>
+          <figure class="fig meter-fig">
+            <div class="meter-head">
+              <p><b>Your phone's hotspot</b><small>Settings › Network &amp; internet › Wi-Fi › properties</small></p>
+              <p class="toggle-mock" aria-hidden="true">Metered connection <span>On</span><i></i></p>
+            </div>
+            <div class="meter-cols">
+              <div class="meter-col held">
+                <h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M7.8 12.4l2.9 2.9 5.6-6"/></svg>Held back for you</h3>
+                <ul>
+                  <li>Some Windows updates are no longer downloaded and installed automatically.</li>
+                  <li>OneDrive pauses syncing (unless you've changed that in its settings).</li>
+                  <li>Apps that respect the setting use less data in the background.</li>
+                </ul>
+              </div>
+              <div class="meter-col still">
+                <h3><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M12 7v6.2"/><circle cx="12" cy="16.6" r="1.4" fill="currentColor"/></svg>Still up to you</h3>
+                <ul>
+                  <li>Video and browsing, by far the biggest use (<a href="#browser">step 5</a>).</li>
+                  <li>Apps that ignore the setting, such as some sync apps and game launchers (<a href="#apps">step 4</a>).</li>
+                  <li>Anything you download or update yourself.</li>
+                </ul>
+              </div>
+            </div>
+            <figcaption class="sr-only">What a metered connection holds back automatically, and what still uses data</figcaption>
+          </figure>
           <p>If your laptop has a SIM card and connects to mobile data directly, Windows already treats that connection as metered.</p>
         </section>
         <section class="post-box" aria-labelledby="limit">

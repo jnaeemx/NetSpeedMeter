@@ -1,0 +1,147 @@
+Net Speed Meter - third-party notices
+=====================================
+
+Net Speed Meter is Copyright (c) 2026 Sk Md Jannatul Naeem and is released
+under the MIT License (see LICENSE.txt).
+
+The program files you download also contain small parts of other open-source
+projects, which are used under the licenses below. None of them collect or
+send any data.
+
+
+1. mingw-w64 runtime  (inside NetSpeedMeter.exe)
+-------------------------------------------------
+The start-up code that runs before the program's own code comes from the
+mingw-w64 project's C runtime.
+
+    Project:   https://www.mingw-w64.org
+    Copyright: 2009-2016 the mingw-w64 project
+    License:   Zope Public License (ZPL) Version 2.1
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions
+    are met:
+
+       1. Redistributions in source code must retain the accompanying
+          copyright notice, this list of conditions, and the following
+          disclaimer.
+       2. Redistributions in binary form must reproduce the accompanying
+          copyright notice, this list of conditions, and the following
+          disclaimer in the documentation and/or other materials provided
+          with the distribution.
+       3. Names of the copyright holders must not be used to endorse or
+          promote products derived from this software without prior
+          written permission from the copyright holders.
+       4. The right to distribute this software or to use it for any
+          purpose does not give you the right to use Servicemarks (sm) or
+          Trademarks (tm) of the copyright holders.  Use of them is
+          covered by separate agreement with the copyright holders.
+       5. If any files are modified, you must cause the modified files to
+          carry prominent notices stating that you changed the files and
+          the date of any change.
+
+    Disclaimer
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS ``AS IS'' AND ANY
+    EXPRESSED OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+    PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS BE
+    LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+    CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+    SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+    BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+    WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+    OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+    EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+2. GCC runtime library  (inside NetSpeedMeter.exe)
+--------------------------------------------------
+A few small helper routines (libgcc) from the GNU Compiler Collection.
+
+    Project:   https://gcc.gnu.org
+    Copyright: Free Software Foundation, Inc.
+    License:   GNU General Public License version 3, with the GCC Runtime
+               Library Exception version 3.1, which allows programs that
+               contain these routines to be distributed under their own
+               license terms.
+               https://www.gnu.org/licenses/gcc-exception-3.1.html
+
+
+3. NSIS, Nullsoft Scriptable Install System  (inside NetSpeedMeter-Setup.exe
+   and the uninstaller)
+-----------------------------------------------------------------------------
+The installer and uninstaller are built with NSIS, including its Modern UI
+and its nsDialogs and System plug-ins.
+
+    Project:   https://nsis.sourceforge.io
+    Copyright: 1999-2021 Nullsoft and Contributors, 2003-2021 NSIS Contributors
+               (full list: https://nsis.sourceforge.io/License)
+    License:   zlib License
+
+    The zlib License
+
+    This software is provided 'as-is', without any express or implied
+    warranty. In no event will the authors be held liable for any damages
+    arising from the use of this software.
+
+    Permission is granted to anyone to use this software for any purpose,
+    including commercial applications, and to alter it and redistribute it
+    freely, subject to the following restrictions:
+
+      1. The origin of this software must not be misrepresented; you must
+         not claim that you wrote the original software. If you use this
+         software in a product, an acknowledgment in the product
+         documentation would be appreciated but is not required.
+
+      2. Altered source versions must be plainly marked as such, and must
+         not be misrepresented as being the original software.
+
+      3. This notice may not be removed or altered from any source
+         distribution.
+
+
+4. LZMA compression module for NSIS  (inside NetSpeedMeter-Setup.exe)
+---------------------------------------------------------------------
+The installer is compressed with LZMA and unpacks itself with the LZMA
+decompression module that comes with NSIS.
+
+    Copyright: 1999-2006 Igor Pavlov, 2003-2021 Amir Szekely
+    License:   Common Public License version 1.0, with the special exception
+               below. Full license text:
+               https://opensource.org/license/cpl1-0-txt
+    Source:    The module's source code is part of the NSIS source code,
+               available from https://nsis.sourceforge.io/Download
+
+    Special exception for LZMA compression module
+
+    Igor Pavlov and Amir Szekely, the authors of the LZMA compression module
+    for NSIS, expressly permit you to statically or dynamically link your code
+    (or bind by name) to the files from the LZMA compression module for NSIS
+    without subjecting your linked code to the terms of the Common Public
+    license version 1.0. Any modifications or additions to files from the LZMA
+    compression module for NSIS, however, are subject to the terms of the
+    Common Public License version 1.0.
+
+    This module is provided "AS IS", without warranties or conditions of any
+    kind, and its contributors have no liability for damages arising from
+    its use, as set out in sections 5 and 6 of the Common Public License.
+    Any provisions in the MIT License of Net Speed Meter that differ from the
+    Common Public License are offered by Sk Md Jannatul Naeem alone and not
+    by the contributors of this module.
+
+
+Pictures and fonts
+------------------
+The icon, logo and all pictures were made for this project by the scripts in
+its assets/ folder. Text in some pictures is drawn with the DejaVu Sans font
+(https://dejavu-fonts.github.io), whose license allows this. The program and
+the website use the fonts already installed on your device.
+
+
+Trademarks
+----------
+Windows is a trademark of the Microsoft group of companies. GitHub, OneDrive
+and other product names mentioned in the documentation and on the website
+belong to their owners. Net Speed Meter is an independent open-source project
+and is not affiliated with or endorsed by Microsoft or any of these companies.

@@ -88,6 +88,30 @@
           <p><b>The fastest clue is on your taskbar.</b> A live meter like <a href="__ROOT__">Net Speed Meter</a> tells you <i>that</i> something is using the internet the moment it starts. The tools below tell you <i>what</i>. If the download speed stays up while you're not doing anything, it's time to look.</p>
         </aside>
 
+        <section class="post-box" aria-labelledby="pick">
+          <h2 id="pick">Which tool should you open?</h2>
+          <p>It depends on two things: whether you want to know what's using the internet <b>right now</b> or what used it <b>over the past month</b>, and how much detail you need.</p>
+          <figure class="fig">
+            <table class="tool-matrix">
+              <caption class="sr-only">Windows tools for finding which apps use the internet, by time span and level of detail</caption>
+              <thead><tr><td></td><th scope="col">Right now</th><th scope="col">Last 30 days</th></tr></thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Quick look</th>
+                  <td><a class="tool-card" href="#task-manager" data-when="Right now"><b>Task Manager</b><span>Processes page, sorted by the Network column</span><em>Step 1</em></a></td>
+                  <td><a class="tool-card" href="#history" data-when="Last 30 days"><b>Settings › Data usage</b><span>Total per network, and each app's share</span><em>Step 3</em></a></td>
+                </tr>
+                <tr>
+                  <th scope="row">In detail</th>
+                  <td><a class="tool-card" href="#resmon" data-when="Right now"><b>Resource Monitor</b><span>Every process, with the addresses it talks to</span><em>Step 2</em></a></td>
+                  <td><a class="tool-card" href="#history" data-when="Last 30 days"><b>Task Manager › App history</b><span>Network and metered data per app</span><em>Step 3</em></a></td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="tool-extra"><b>Only Windows updates?</b> Delivery Optimization's activity monitor shows how much they downloaded this month. <a href="#updates">Step 4</a>.</p>
+          </figure>
+        </section>
+
         <section class="post-box" aria-labelledby="task-manager">
           <h2 id="task-manager"><span class="sec-num">1</span><span class="sr-only">. </span>Right now: Task Manager</h2>
           <ol class="steps">

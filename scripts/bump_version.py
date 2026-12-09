@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sk Md Jannatul Naeem
 """Raise the version number and turn "## [Unreleased]" in CHANGELOG.md into its release notes.
 
 Usage:

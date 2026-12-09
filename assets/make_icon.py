@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sk Md Jannatul Naeem
 """Render the NetSpeedMeter icon at every Windows size and pack it into a .ico.
 
 Each size is drawn separately (small sizes get thicker, simpler arrows)

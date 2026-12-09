@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: MIT
+ * Copyright (c) 2026 Sk Md Jannatul Naeem
+ */
 // Net Speed Meter website. Everything here is optional polish: the page and all
 // download links work without it. No cookies, no tracking.
 // (Version, date, sizes and the download count are written into the pages when
@@ -214,5 +217,40 @@
         io.observe(box);
       });
     }
+  }
+
+  // 9. Charts: a tooltip for each mark, on hover and on keyboard focus
+  var marks = document.querySelectorAll("[data-tip]");
+  if (marks.length) {
+    var tip = document.createElement("div");
+    tip.className = "viz-tip";
+    tip.setAttribute("aria-hidden", "true");
+    document.body.appendChild(tip);
+    var place = function (x, y) {
+      var w = tip.offsetWidth, h = tip.offsetHeight;
+      var left = Math.min(Math.max(8, x - w / 2), window.innerWidth - w - 8);
+      var top = y - h - 12;
+      if (top < 8) top = y + 18;
+      tip.style.left = left + "px";
+      tip.style.top = top + "px";
+    };
+    var current = null;
+    var anchor = function (m) {
+      var r = (m.querySelector(".hbar-fill") || m).getBoundingClientRect();
+      place(r.right, r.top);
+    };
+    var show = function (m) { current = m; tip.textContent = m.getAttribute("data-tip"); tip.classList.add("on"); };
+    var hide = function () { current = null; tip.classList.remove("on"); };
+    Array.prototype.forEach.call(marks, function (m) {
+      m.addEventListener("pointerenter", function (e) { show(m); place(e.clientX, e.clientY); });
+      m.addEventListener("pointermove", function (e) { place(e.clientX, e.clientY); });
+      m.addEventListener("pointerleave", function () { if (document.activeElement !== m) hide(); });
+      m.addEventListener("focus", function () { show(m); anchor(m); });
+      m.addEventListener("blur", hide);
+      m.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
+    });
+    window.addEventListener("scroll", function () {
+      if (current && document.activeElement === current) anchor(current); else hide();
+    }, { passive: true });
   }
 })();

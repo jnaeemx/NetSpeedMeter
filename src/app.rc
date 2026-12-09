@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Sk Md Jannatul Naeem
 #include <windows.h>
 #include "resource.h"
 #include "version.h"

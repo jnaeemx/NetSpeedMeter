@@ -97,6 +97,18 @@
             <li><b>MB/s</b> (capital <b>B</b>) means <b>megabytes</b> per second. File sizes are in bytes, so browsers, download managers and copy windows usually show MB/s.</li>
           </ul>
           <p>Because a byte is 8 bits, the same speed is about <b>8 times smaller</b> in MB/s than in Mbps. 100 Mbps and 11.9 MB/s are the same speed.</p>
+          <figure class="fig bits-fig">
+            <div class="bits" aria-hidden="true">
+              <span class="bit">0</span><span class="bit">1</span><span class="bit">1</span><span class="bit">0</span><span class="bit">1</span><span class="bit">0</span><span class="bit">0</span><span class="bit">1</span>
+              <span class="bits-brace"><span>1 byte</span></span>
+            </div>
+            <p class="bits-eq">
+              <span class="eq-box"><b>100 Mbps</b><small>megabits per second</small></span>
+              <span class="eq-op"><span aria-hidden="true">÷ 8 =</span><span class="sr-only">divided by 8 equals</span></span>
+              <span class="eq-box"><b>12.5 MB/s</b><small>megabytes per second</small></span>
+            </p>
+            <figcaption>Eight bits make one byte, so a speed in Mbps divided by 8 is the same speed in MB/s. Windows counts a megabyte as 1,048,576 bytes, so it shows 100 Mbps as 11.9 MB/s.</figcaption>
+          </figure>
         </section>
         <section class="post-box" aria-labelledby="table">
           <h2 id="table">Conversion table: your plan in MB/s</h2>
@@ -159,6 +171,36 @@
         <section class="post-box" aria-labelledby="download-time">
           <h2 id="download-time">How long will a download take?</h2>
           <p>Best-case times for common sizes (a 1 GB file here is 1,073,741,824 bytes, as Windows counts it). Real downloads take a bit longer.</p>
+          <figure class="fig">
+            <figcaption class="fig-title" id="dl-chart">Best-case time to download a 5 GB file</figcaption>
+            <ul class="hbars" aria-labelledby="dl-chart">
+              <li class="hbar" tabindex="0" data-tip="10 Mbps: about 72 minutes (1 h 12 min), downloading at 1.19 MB/s">
+                <span class="hbar-cat">10 Mbps</span>
+                <span class="hbar-track"><span class="hbar-fill" data-v="100"></span><span class="hbar-val">72 min<span class="sr-only">, at 1.19 MB/s</span></span></span>
+              </li>
+              <li class="hbar" tabindex="0" data-tip="20 Mbps: about 36 minutes, downloading at 2.38 MB/s">
+                <span class="hbar-cat">20 Mbps</span>
+                <span class="hbar-track"><span class="hbar-fill" data-v="50"></span><span class="hbar-val">36 min<span class="sr-only">, at 2.38 MB/s</span></span></span>
+              </li>
+              <li class="hbar" tabindex="0" data-tip="50 Mbps: about 14 minutes, downloading at 5.96 MB/s">
+                <span class="hbar-cat">50 Mbps</span>
+                <span class="hbar-track"><span class="hbar-fill" data-v="20"></span><span class="hbar-val">14 min<span class="sr-only">, at 5.96 MB/s</span></span></span>
+              </li>
+              <li class="hbar" tabindex="0" data-tip="100 Mbps: about 7.2 minutes, downloading at 11.9 MB/s">
+                <span class="hbar-cat">100 Mbps</span>
+                <span class="hbar-track"><span class="hbar-fill" data-v="10"></span><span class="hbar-val">7.2 min<span class="sr-only">, at 11.9 MB/s</span></span></span>
+              </li>
+              <li class="hbar" tabindex="0" data-tip="200 Mbps: about 3.6 minutes, downloading at 23.8 MB/s">
+                <span class="hbar-cat">200 Mbps</span>
+                <span class="hbar-track"><span class="hbar-fill" data-v="5"></span><span class="hbar-val">3.6 min<span class="sr-only">, at 23.8 MB/s</span></span></span>
+              </li>
+              <li class="hbar" tabindex="0" data-tip="500 Mbps: about 1.4 minutes, downloading at 59.6 MB/s">
+                <span class="hbar-cat">500 Mbps</span>
+                <span class="hbar-track"><span class="hbar-fill" data-v="2"></span><span class="hbar-val">1.4 min<span class="sr-only">, at 59.6 MB/s</span></span></span>
+              </li>
+            </ul>
+            <p class="fig-note">Ten times the speed means a tenth of the wait: 72 minutes at 10 Mbps, about 7 at 100 Mbps.</p>
+          </figure>
           <div class="table-wrap">
             <table class="wide-table">
               <caption class="sr-only">Best-case download time by file size and plan speed</caption>

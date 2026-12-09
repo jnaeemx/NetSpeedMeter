@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sk Md Jannatul Naeem
 """Make the installer's branded pictures from the app icon design.
 
 Writes into installer/:

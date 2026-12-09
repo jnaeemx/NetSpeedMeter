@@ -9,6 +9,18 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+### Added
+- The app, the installer and the portable zip now include **THIRD-PARTY-NOTICES.txt**, with the licenses of the open-source parts built into them (the mingw-w64 and GCC runtime code in the app, and NSIS in the installer).
+- The About window mentions these open-source parts and where to find their notices.
+
+### Changed
+- Every source file now carries a short license line (MIT) with the author's name.
+- The website's icons are now drawn from scratch for this project, and every page notes that Windows is a Microsoft trademark and that Net Speed Meter is an independent project.
+- The blog posts have new diagrams: bits and bytes, a download-time chart, a "where to start" flowchart for slow internet, a "which tool to open" guide and what a metered connection does.
+
+### Fixed
+- Some pages on the website were slightly wider than small phone screens.
+
 ## [1.3.1] - 2026-12-09
 
 ### Added

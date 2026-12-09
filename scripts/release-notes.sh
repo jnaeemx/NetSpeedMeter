@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Sk Md Jannatul Naeem
 # Prints the release notes for one version: its CHANGELOG.md section plus download help.
 # Usage: scripts/release-notes.sh 1.2.0      (set SIGNED=true when the files are code-signed)
 set -euo pipefail

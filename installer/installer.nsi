@@ -1,3 +1,5 @@
+; SPDX-License-Identifier: MIT
+; Copyright (c) 2026 Sk Md Jannatul Naeem
 ; Net Speed Meter installer (NSIS 3).
 ; Built by scripts/build.sh, which passes VERSION, SRCEXE, ROOT, LICENSE_FILE, PROJECT_URL and OUTFILE.
 ;
@@ -21,6 +23,9 @@ RequestExecutionLevel user
 !endif
 !ifndef SRCEXE
   !define SRCEXE "${ROOT}/build/NetSpeedMeter.exe"
+!endif
+!ifndef NOTICES_FILE
+  !define NOTICES_FILE "${ROOT}/THIRD-PARTY-NOTICES.txt"
 !endif
 !ifndef LICENSE_FILE
   !define LICENSE_FILE "${ROOT}/LICENSE"
@@ -124,6 +129,7 @@ Section "${APP_NAME} (required)" SecMain
   SetOutPath "$INSTDIR"
   File "/oname=${APP_EXE}" "${SRCEXE}"
   File "/oname=LICENSE.txt" "${LICENSE_FILE}"
+  File "/oname=THIRD-PARTY-NOTICES.txt" "${NOTICES_FILE}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
   CreateShortcut "$SMPROGRAMS\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
@@ -226,6 +232,7 @@ Section "Uninstall"
 
   Delete "$INSTDIR\${APP_EXE}"
   Delete "$INSTDIR\LICENSE.txt"
+  Delete "$INSTDIR\THIRD-PARTY-NOTICES.txt"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir  "$INSTDIR"
   Delete "$SMPROGRAMS\${APP_NAME}.lnk"
