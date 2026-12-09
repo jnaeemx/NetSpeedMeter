@@ -16,35 +16,47 @@
 </head>
 <body>
   <!--#include header-->
-  <main id="main" class="wrap page">
-    <nav class="crumbs" aria-label="Breadcrumb"><a href="__ROOT__">Home</a> › Privacy</nav>
-    <h1>Privacy policy</h1>
-    <p><b>Net Speed Meter does not collect, store or send personal data.</b> Last updated <time datetime="__DATE__">__DATE__</time>.</p>
-
-    <h2>What the app does on your PC</h2>
-    <ul>
-      <li>Once a second it reads the byte counters of your network adapters through Windows to calculate the speed. This stays in memory on your PC.</li>
-      <li>It saves its own settings (position, size, theme and so on) in your Windows user registry, under <code>HKEY_CURRENT_USER\Software\NetSpeedMeter</code>.</li>
-      <li>If "Start with Windows" is on, it adds one startup entry for your user account.</li>
-    </ul>
-
-    <h2>The only network use: updates</h2>
-    <p>The app contacts the internet only for updates:</p>
-    <ul>
-      <li><b>Checking:</b> once a day, and when you click <b>Updates › Check for updates now</b>. This is one HTTPS request to GitHub's public API.</li>
-      <li><b>Updating:</b> when a new version exists, the app downloads it from this project's GitHub release page, checks its SHA-256 checksum and version number, and installs it.</li>
-    </ul>
-    <p>Automatic checks and installs are on by default. The installer shows this as "Keep Net Speed Meter up to date automatically", and the portable version says so in its first notification. Switch them off any time under <b>Updates</b> in the app's menu.</p>
-    <p>These requests contain the app's name and version number and nothing about you, your PC or your internet use. GitHub handles them under the <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>.</p>
-
-    <h2>This website</h2>
-    <p>This website has no cookies, analytics or ads. It is hosted by GitHub Pages, and downloads come from GitHub's release servers. The pages load nothing from other websites.</p>
-
-    <h2>Uninstalling</h2>
-    <p>The uninstaller removes the app, its shortcut, its settings and its startup entry.</p>
-
-    <h2>Contact</h2>
-    <p>Questions? Open an issue on <a href="https://github.com/__REPO__/issues">GitHub</a>.</p>
+  <main id="main" class="post">
+    <header class="post-hero">
+      <div class="wrap">
+        <nav class="crumbs" aria-label="Breadcrumb"><a href="__ROOT__">Home</a> › Privacy</nav>
+        <h1>Privacy policy</h1>
+        <p class="post-lead"><b>Net Speed Meter does not collect, store or send personal data.</b> Here is exactly what it does on your PC and on the internet.</p>
+        <p class="post-byline">Last updated <time datetime="__PAGE_UPDATED__">__PAGE_UPDATED_TEXT__</time>.</p>
+      </div>
+    </header>
+    <div class="wrap page-boxes">
+      <section class="post-box" aria-labelledby="on-your-pc">
+        <h2 id="on-your-pc">What the app does on your PC</h2>
+      <ul>
+        <li>Once a second it reads the byte counters of your network adapters through Windows to calculate the speed. This stays in memory on your PC.</li>
+        <li>It saves its own settings (position, size, theme and so on) in your Windows user registry, under <code>HKEY_CURRENT_USER\Software\NetSpeedMeter</code>.</li>
+        <li>If "Start with Windows" is on, it adds one startup entry for your user account.</li>
+      </ul>
+      </section>
+      <section class="post-box" aria-labelledby="updates">
+        <h2 id="updates">The only network use: updates</h2>
+      <p>The app contacts the internet only for updates:</p>
+      <ul>
+        <li><b>Checking:</b> once a day, and when you click <b>Updates › Check for updates now</b>. This is one HTTPS request to GitHub's public API.</li>
+        <li><b>Updating:</b> when a new version exists, the app downloads it from this project's GitHub release page, checks its SHA-256 checksum and version number, and installs it.</li>
+      </ul>
+      <p>Automatic checks and installs are on by default. The installer shows this as "Keep Net Speed Meter up to date automatically", and the portable version says so in its first notification. Switch them off any time under <b>Updates</b> in the app's menu.</p>
+      <p>These requests contain the app's name and version number and nothing about you, your PC or your internet use. GitHub handles them under the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>.</p>
+      </section>
+      <section class="post-box" aria-labelledby="website">
+        <h2 id="website">This website</h2>
+      <p>This website has no cookies, analytics or ads. It is hosted by GitHub Pages, and downloads come from GitHub's release servers. The pages load nothing from other websites.</p>
+      </section>
+      <section class="post-box" aria-labelledby="uninstalling">
+        <h2 id="uninstalling">Uninstalling</h2>
+      <p>The uninstaller removes the app, its shortcut, its settings and its startup entry.</p>
+      </section>
+      <section class="post-box" aria-labelledby="contact">
+        <h2 id="contact">Contact</h2>
+      <p>Questions? Open an issue on <a href="https://github.com/__REPO__/issues">GitHub</a>.</p>
+      </section>
+    </div>
   </main>
   <!--#include footer-->
 </body>

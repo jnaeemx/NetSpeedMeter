@@ -123,6 +123,17 @@ def faq_items(page):
     return json.dumps(items, ensure_ascii=False, indent=2).replace("\n", "\n        ")
 
 
+def app_size():
+    """Size of NetSpeedMeter.exe as text, e.g. '233 KB'."""
+    n = os.environ.get("NSM_APP_BYTES", "").strip()
+    if not n.isdigit():
+        for p in (os.path.join(ROOT, "dist", "NetSpeedMeter.exe"), os.path.join(ROOT, "build", "NetSpeedMeter.exe")):
+            if os.path.exists(p):
+                n = str(os.path.getsize(p))
+                break
+    return "%d KB" % round(int(n) / 1024) if n.isdigit() and int(n) > 0 else "under 250 KB"
+
+
 def site_settings():
     path = os.path.join(SRC, "site.json")
     cfg = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
@@ -215,6 +226,8 @@ def main():
             s = re.sub(r"<!--og-default-->\n?(.*?)<!--/og-default-->\n?",
                        "" if own_image else r"\1", s, flags=re.S)
             root = "./" if depth == 0 else "../" * depth
+            if f == "404.html":      # GitHub Pages shows it at any address, so its links must be absolute
+                root = site + "/"
             values = {
                 # blog posts: " Updated <date>." when changed after publishing, else nothing
                 "__PAGE_UPDATED_NOTE__": (' Updated <time datetime="%s">%s</time>.' % (updated, date_text(updated))
@@ -234,6 +247,7 @@ def main():
                 "__RELEASE_DATE_TEXT__": released_text,
                 "__RELEASE_DATE__": released,
                 "__SETUP_SIZE__": setup_size(),
+                "__APP_SIZE__": app_size(),
                 "__SETUP_URL__": download + "NetSpeedMeter-Setup.exe",
                 "__PORTABLE_URL__": download + "NetSpeedMeter-Portable.zip",
             }
@@ -254,7 +268,7 @@ def main():
                 pages.append({
                     "url": site + "/" + url_path,
                     "path": url_path,
-                    "name": plain(title.group(1)) if title else url_path,
+                    "name": re.sub(r"\s+–\s+Net Speed Meter$", "", plain(title.group(1))) if title else url_path,
                     "description": html.unescape(desc.group(1)) if desc else "",
                     # a page changes when its file, the shared header/footer or the release changes
                     "lastmod": max(d for d in (git_date(src, *shared), released, updated) if d),

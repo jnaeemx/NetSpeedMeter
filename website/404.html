@@ -2,19 +2,45 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Page not found – Net Speed Meter</title>
+  <meta name="description" content="This page doesn't exist. Find Net Speed Meter, the free internet speed meter for the Windows taskbar, its download and its guides here.">
   <meta name="robots" content="noindex">
-  <link rel="icon" href="__SITE_URL__/favicon.ico" sizes="32x32">
-  <link rel="icon" href="__SITE_URL__/favicon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="__SITE_URL__/apple-touch-icon.png">
-  <link rel="stylesheet" href="__SITE_URL__/style.css">
+  <!--#include head-->
 </head>
 <body>
-  <main class="wrap page">
-    <a href="__SITE_URL__/"><img src="__SITE_URL__/logo.svg" width="72" height="72" alt="Net Speed Meter logo"></a>
-    <h1>Page not found</h1>
-    <p>This page doesn't exist. Go to the <a href="__SITE_URL__/">Net Speed Meter home page</a> or <a href="https://github.com/__REPO__/releases/latest">download the latest version</a>.</p>
+  <!--#include header-->
+
+  <main id="main" class="post">
+    <header class="post-hero">
+      <div class="wrap">
+        <h1>Page not found</h1>
+        <p class="post-lead">This page doesn't exist, or it has moved. Here's where you can go instead.</p>
+      </div>
+    </header>
+    <div class="wrap page-boxes">
+      <section class="post-box" aria-labelledby="nf-get">
+        <h2 id="nf-get">Get Net Speed Meter</h2>
+        <p>The free internet speed meter for the Windows 11 and Windows 10 taskbar.</p>
+        <div class="cta">
+          <a class="btn primary" href="__SETUP_URL__" data-download="setup">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M11 3h2v10.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17zM5 19h14v2H5z"/></svg>
+            Download free for Windows
+          </a>
+          <a class="btn outline" href="__ROOT__">Go to the home page</a>
+        </div>
+      </section>
+      <section class="post-box" aria-labelledby="nf-read">
+        <h2 id="nf-read">Popular guides</h2>
+        __BLOG_LATEST__
+      </section>
+      <section class="post-box" aria-labelledby="nf-more">
+        <h2 id="nf-more">Everything else</h2>
+        <p>See the <a href="__ROOT__sitemap/">site map</a> for every page, or <a href="https://github.com/__REPO__/issues">tell us</a> if a link brought you here by mistake.</p>
+      </section>
+    </div>
   </main>
+
+  <!--#include footer-->
+  <script src="__ROOT__main.js" defer></script>
 </body>
 </html>

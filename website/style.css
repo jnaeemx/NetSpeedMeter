@@ -256,6 +256,9 @@ p { margin: 0 0 16px; }
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary::after { content: ""; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%231747c9' d='M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z'/%3E%3C/svg%3E") center / 18px no-repeat; transition: transform .2s; }
 .faq details[open] summary::after { transform: rotate(45deg); }
+@media (prefers-color-scheme: dark) {
+  .faq summary::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%238ab4ff' d='M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z'/%3E%3C/svg%3E"); }
+}
 .faq details p { margin: 0 0 20px; color: var(--muted); max-width: 68ch; }
 
 /* support */
@@ -453,9 +456,21 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6p
 .calc-out { font-weight: 650; margin: 10px 0 18px; }
 .calc .small { margin: 0; }
 
+/* simple pages in boxes (privacy, site map, not found) */
+.page-boxes { margin-top: -40px; padding-bottom: 80px; position: relative; }
+.page-boxes > * { max-width: 880px; }
+.page-boxes .post-grid { grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.page-boxes .post-card h3 { font-size: 16px; margin: 12px 14px 6px; }
+.page-boxes .post-card p:not(.post-meta) { display: none; }
+.page-boxes .post-card .post-meta { margin: auto 14px 0; padding: 4px 0 12px; font-size: 13px; }
+.page-boxes .cta { margin-top: 6px; }
+
 /* site map page */
 .sitemap-pages { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
 .sitemap-pages li { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.post-box .sitemap-pages { padding-left: 0; margin: 0; }
+.post-box .sitemap-pages li { margin: 0; }
+.post-box .sitemap-pages li:last-child { border-bottom: 0; padding-bottom: 0; }
 .sitemap-pages a { font-weight: 650; font-size: 18px; }
 .sitemap-pages p { margin: 4px 0 0; color: var(--muted); font-size: 15.5px; }
 .sitemap-links li { margin: 6px 0; }
@@ -523,7 +538,7 @@ figure.mockfig figcaption { font-size: 13.5px; color: var(--muted); margin-top: 
   .two-col, .dl-panel { grid-template-columns: 1fr; }
   .support-grid { grid-template-columns: 1fr; gap: 18px; }
   .support-grid img { width: 72px; }
-  .post-grid, .blog-list .post-grid, .related .post-grid { grid-template-columns: 1fr; }
+  .post-grid, .blog-list .post-grid, .related .post-grid, .page-boxes .post-grid { grid-template-columns: 1fr; }
   .post-hero { padding: 28px 0 64px; }
   .post-lead { font-size: 17.5px; }
   .post-box { padding: 22px 20px; border-radius: 14px; }

@@ -76,7 +76,9 @@ jobs:
           # installer size of the newest release, shown on the pages (optional)
           NSM_SETUP_BYTES="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" \
             --jq '.assets[] | select(.name == "NetSpeedMeter-Setup.exe") | .size' 2>/dev/null || true)"
-          export NSM_SETUP_BYTES
+          NSM_APP_BYTES="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" \
+            --jq '.assets[] | select(.name == "NetSpeedMeter.exe") | .size' 2>/dev/null || true)"
+          export NSM_SETUP_BYTES NSM_APP_BYTES
           python3 scripts/build_website.py "${{ steps.pages.outputs.base_url }}"
           echo "indexnow_key=$(jq -r '.indexnow_key // ""' website/site.json)" >> "$GITHUB_OUTPUT"
 

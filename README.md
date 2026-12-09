@@ -21,7 +21,8 @@
 <p align="center">
   <a href="https://github.com/jnaeemx/NetSpeedMeter/releases/latest/download/NetSpeedMeter-Setup.exe"><b>⬇ Download for Windows (installer)</b></a> ·
   <a href="https://github.com/jnaeemx/NetSpeedMeter/releases/latest/download/NetSpeedMeter-Portable.zip">Portable zip</a> ·
-  <a href="https://jnaeemx.github.io/NetSpeedMeter/"><b>🌐 Website</b></a>
+  <a href="https://jnaeemx.github.io/NetSpeedMeter/"><b>🌐 Website</b></a> ·
+  <a href="https://jnaeemx.github.io/NetSpeedMeter/blog/">Blog</a>
 </p>
 
 <p align="center">
@@ -45,7 +46,7 @@ Windows 11 has no built-in network speed indicator on the taskbar. Net Speed Met
 - Choose one network adapter or count them all
 - Starts with Windows (you can turn this off)
 - **Updates itself automatically**, with every download checked (SHA-256 and version) before it is installed
-- Sharp on high-DPI screens, uses almost no CPU or memory, about 220 KB
+- Sharp on high-DPI screens, uses almost no CPU or memory, under 250 KB
 - No ads, no tracking, no account
 
 ## Download
