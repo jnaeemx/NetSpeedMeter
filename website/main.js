@@ -1,36 +1,20 @@
-// Net Speed Meter website: show the newest version and file size, and animate
-// the illustrative widgets. Download links already point to the newest files
-// (GitHub's /releases/latest/download/ links), so they work without this script.
+// Net Speed Meter website. Everything here is optional polish: the page and all
+// download links work without it. No cookies, no tracking.
+// (Version, date and installer size are written into the pages when the site is
+// built, after every release, so the page makes no requests to other sites.)
+//  2. illustrative speed numbers that move like real traffic
+//  3. the "Make it fit your taskbar" option preview
+//  4. a note and share/copy buttons for visitors on phones, Macs and Linux
+//  5. a download bar that appears on phones after scrolling past the hero
+//  6. the visitor's own time on the illustrated taskbar clock
 (function () {
   "use strict";
-  var repo = window.NSM_REPO;
-
-  // 1. Latest release: version number and installer size.
-  if (repo && window.fetch) {
-    fetch("https://api.github.com/repos/" + repo + "/releases/latest", {
-      headers: { Accept: "application/vnd.github+json" }
-    })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (rel) {
-        if (!rel || !rel.tag_name) return;
-        var version = String(rel.tag_name).replace(/^v/i, "").replace(/^(\d+\.\d+)\.0$/, "$1");   // v1.2.0 -> 1.2
-        var setup = (rel.assets || []).filter(function (a) { return /^NetSpeedMeter-Setup.*\.exe$/i.test(a.name); })[0];
-        var kb = setup ? Math.round(setup.size / 1024) : null;
-        document.querySelectorAll("[data-version]").forEach(function (el) {
-          el.textContent = "Version v" + version + (kb ? " · " + kb + " KB" : "") +
-            " · No admin rights needed · Windows 11 / 10 (64-bit)";
-        });
-        document.querySelectorAll("[data-version-only]").forEach(function (el) { el.textContent = "v" + version; });
-      })
-      .catch(function () { /* keep the built-in text */ });
-  }
-
-  // 2. Demo widgets: values drift like real traffic (an illustration, not your speed).
   var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (reduce || !document.querySelector("[data-demo]")) return;
-  var speed = { down: 12.5 * 1024 * 1024, up: 850 * 1024 };
+  function $all(sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); }
 
-  // Same rules as the app: KB/MB/GB with 1024 steps, or Kbps/Mbps/Gbps with 1000 steps.
+  // 2. Illustrative speeds -----------------------------------------------------
+  var speed = { down: 12.5 * 1024 * 1024, up: 850 * 1024 };
+  // Same rules as the app: KB/MB/GB in steps of 1024, or Kbps/Mbps/Gbps in steps of 1000.
   function fmt(bytesPerSec, bits) {
     var v, i = 0, units;
     if (bits) {
@@ -44,22 +28,129 @@
                     : (v < 9.995 ? v.toFixed(2) : v < 99.95 ? v.toFixed(1) : v.toFixed(0));
     return [n, units[i]];
   }
+  function render() {
+    ["down", "up"].forEach(function (dir) {
+      $all('[data-demo="' + dir + '"]').forEach(function (el) {
+        el.textContent = fmt(speed[dir], el.getAttribute("data-mode") === "bits")[0];
+      });
+      $all('[data-unit="' + dir + '"]').forEach(function (el) {
+        el.textContent = fmt(speed[dir], el.getAttribute("data-mode") === "bits")[1];
+      });
+    });
+  }
   function drift(v, min, max) {
     v *= 0.75 + Math.random() * 0.5;
     if (Math.random() < 0.08) v = min + Math.random() * (max - min);
     return Math.min(max, Math.max(min, v));
   }
-  function tick() {
-    speed.down = drift(speed.down, 200 * 1024, 40 * 1024 * 1024);
-    speed.up = drift(speed.up, 20 * 1024, 4 * 1024 * 1024);
-    ["down", "up"].forEach(function (dir) {
-      document.querySelectorAll('[data-demo="' + dir + '"]').forEach(function (el) {
-        el.textContent = fmt(speed[dir], el.getAttribute("data-mode") === "bits")[0];
+  if (!reduce && document.querySelector("[data-demo]")) {
+    setInterval(function () {
+      speed.down = drift(speed.down, 200 * 1024, 40 * 1024 * 1024);
+      speed.up = drift(speed.up, 20 * 1024, 4 * 1024 * 1024);
+      render();
+    }, 1000);
+  }
+
+  // 3. Option preview ------------------------------------------------------------
+  var form = document.getElementById("looks");
+  var widget = document.getElementById("preview-widget");
+  var preview = document.querySelector(".preview");
+  if (form && widget && preview) {
+    var apply = function () {
+      var v = function (name) { var el = form.querySelector('[name="' + name + '"]:checked'); return el ? el.value : null; };
+      var bits = v("units") === "bits";
+      widget.querySelectorAll("[data-mode]").forEach(function (el) { el.setAttribute("data-mode", bits ? "bits" : "bytes"); });
+      var light = v("theme") === "light";
+      preview.setAttribute("data-theme", light ? "light" : "dark");
+      widget.classList.toggle("light", light);
+      widget.classList.toggle("one-row", v("layout") === "one");
+      widget.setAttribute("data-textsize", v("size") || "m");
+      var op = form.querySelector('[name="opacity"]');
+      widget.style.opacity = String(Number(op.value) / 100);
+      var out = form.querySelector("output");
+      if (out) out.textContent = op.value + "%";
+      render();
+    };
+    form.addEventListener("change", apply);
+    form.addEventListener("input", apply);
+    apply();
+  }
+
+  // 4. Not on Windows? Offer to send the link to a PC ------------------------------
+  var ua = navigator.userAgent || "";
+  var uad = navigator.userAgentData;
+  var onWindows = (uad && uad.platform) ? uad.platform === "Windows" : /Windows NT/i.test(ua);
+  var canonical = document.querySelector('link[rel="canonical"]');
+  var home = canonical ? canonical.href.replace(/[^/]*$/, "") : location.href;
+  var downloadPage = home.replace(/\/download\/$/, "/") + "download/";
+
+  function share(btn, url, text) {
+    var status = btn.parentNode.querySelector(".copied");
+    function say(msg) { if (status) { status.textContent = msg; setTimeout(function () { status.textContent = ""; }, 4000); } }
+    if (navigator.share) {
+      navigator.share({ title: "Net Speed Meter", text: text, url: url }).catch(function () {});
+    } else if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).then(function () { say("Link copied."); }, function () { say(url); });
+    } else {
+      say(url);
+    }
+  }
+  $all("[data-share]").forEach(function (btn) {
+    var toPc = !!btn.closest(".not-windows");
+    if (!navigator.share && !navigator.clipboard) return;
+    if (!navigator.share && !toPc) btn.textContent = "Copy link to share";
+    if (!navigator.share && toPc) { btn.hidden = true; return; }
+    btn.hidden = false;
+    btn.addEventListener("click", function () {
+      share(btn, toPc ? downloadPage : home,
+        toPc ? "Download Net Speed Meter on your Windows PC" : "Net Speed Meter: a free internet speed meter for the Windows taskbar");
+    });
+  });
+  $all("[data-copy]").forEach(function (btn) {
+    if (!navigator.clipboard) { btn.hidden = true; return; }
+    btn.addEventListener("click", function () {
+      var status = btn.parentNode.querySelector(".copied");
+      navigator.clipboard.writeText(downloadPage).then(function () { if (status) status.textContent = "Link copied. Open it on your PC."; });
+    });
+  });
+  var note = document.getElementById("not-windows");
+  if (note && !onWindows) note.hidden = false;
+
+  // 5. Sticky download bar on phones ------------------------------------------------
+  var sticky = document.getElementById("sticky-dl");
+  var heroBtn = document.getElementById("hero-download");
+  if (sticky && heroBtn && "IntersectionObserver" in window) {
+    sticky.hidden = false;
+    document.body.classList.add("has-sticky");
+    if (!onWindows) {
+      var main = sticky.querySelector("[data-sticky-main]");
+      main.textContent = "Send to PC";
+      main.addEventListener("click", function (e) {
+        if (navigator.share) { e.preventDefault(); navigator.share({ title: "Net Speed Meter", url: downloadPage }).catch(function () {}); }
       });
-      document.querySelectorAll('[data-unit="' + dir + '"]').forEach(function (el) {
-        el.textContent = fmt(speed[dir], el.getAttribute("data-mode") === "bits")[1];
+    }
+    var finalCta = document.querySelector(".final-cta");
+    var heroGone = false, finalSeen = false;
+    var update = function () { sticky.classList.toggle("show", heroGone && !finalSeen); };
+    new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (e.target === heroBtn) heroGone = !e.isIntersecting && e.boundingClientRect.top < 0;
+        else finalSeen = e.isIntersecting;
       });
+      update();
+    }).observe(heroBtn);
+    if (finalCta) new IntersectionObserver(function (es) { finalSeen = es[0].isIntersecting; update(); }).observe(finalCta);
+  }
+
+  // 6. Taskbar clock shows the visitor's time --------------------------------------
+  function clock() {
+    var now = new Date();
+    $all("[data-clock]").forEach(function (el) {
+      var spans = el.querySelectorAll("span");
+      if (spans.length < 2) return;
+      spans[0].textContent = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      spans[1].textContent = now.toLocaleDateString();
     });
   }
-  setInterval(tick, 1000);
+  if (document.querySelector("[data-clock]")) { clock(); setInterval(clock, 30000); }
 })();

@@ -67,7 +67,7 @@
       <li><b>Resource Monitor:</b> its <b>Network</b> tab lists which apps are using the network. Useful for digging in, too detailed for everyday use.</li>
       <li><b>Settings › Network &amp; internet › Advanced network settings › Data usage:</b> shows how much data each app has used in total, not the current speed.</li>
     </ul>
-    <p>To have the speed always in view, you need a small helper app. <a href="__ROOT__">Net Speed Meter</a> is free, open source and about 220 KB.</p>
+    <p>To have the speed always in view, you need a small helper app. <a href="__ROOT__">Net Speed Meter</a> is free, open source and tiny: the app is about 226 KB.</p>
 
     <h2 id="steps">Add a speed meter to the taskbar, step by step</h2>
     <ol class="steps big">
@@ -75,7 +75,7 @@
         <b>Download Net Speed Meter.</b> Get the free installer from the <a href="__ROOT__download/">download page</a>. It works on Windows 11 and Windows 10 (64-bit) and needs no administrator rights.
       </li>
       <li>
-        <b>Run the installer.</b> If Windows shows <i>"Windows protected your PC"</i>, click <b>More info</b> › <b>Run anyway</b>. This appears for new apps that Windows doesn't recognise yet. Leave <b>Start automatically when Windows starts</b> ticked so the meter is always there.
+        <b>Run the installer.</b> If Windows shows <i>"Windows protected your PC"</i>, click <b>More info</b> › <b>Run anyway</b>; if it says <i>Unknown Publisher</i>, click <b>Run</b>. These appear for new apps that aren't code-signed yet (<a href="__ROOT__download/#after">see what they look like</a>). Leave <b>Start automatically when Windows starts</b> ticked so the meter is always there.
       </li>
       <li>
         <b>Right-click the speed widget</b> that appears on your screen, and choose <b>Move onto taskbar</b>.
@@ -93,7 +93,7 @@
         <div class="mini-taskbar" aria-hidden="true">
           <span class="tb-icons"><i></i><i></i><i></i></span>
           <span class="widget onbar"><span class="row"><span class="arrow down">↓</span><span class="num" data-demo="down">12.5</span><span class="unit" data-unit="down">MB/s</span></span><span class="row"><span class="arrow up">↑</span><span class="num" data-demo="up">850</span><span class="unit" data-unit="up">KB/s</span></span></span>
-          <span class="clock">10:42<br>09-12-2026</span>
+          <span class="clock">10:42 AM<br>12/10/2026</span>
         </div>
       </li>
       <li>
@@ -133,13 +133,12 @@
 
     <div class="cta-box">
       <h2>Get Net Speed Meter</h2>
-      <p>Free, open source, no ads. About 380 KB.</p>
-      <a class="btn primary" href="__ROOT__download/">Download for Windows</a>
+      <p>Free, open source, no ads. Version __VERSION_FULL__, __SETUP_SIZE__.</p>
+      <a class="btn primary" href="__ROOT__download/">Download free for Windows</a>
     </div>
   </main>
 
   <!--#include footer-->
-  <script>window.NSM_REPO = "__REPO__";</script>
   <script src="__ROOT__main.js" defer></script>
 </body>
 </html>

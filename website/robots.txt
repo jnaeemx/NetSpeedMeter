@@ -1,4 +1,9 @@
+# Net Speed Meter website: everyone is welcome to read and index it,
+# including search engines and AI assistants (GPTBot, OAI-SearchBot,
+# ChatGPT-User, ClaudeBot, Claude-SearchBot, PerplexityBot, Google-Extended,
+# Applebot-Extended, Bingbot and others).
 User-agent: *
 Allow: /
 
+# A short plain-text summary for AI assistants: __SITE_URL__/llms.txt
 Sitemap: __SITE_URL__/sitemap.xml

@@ -28,6 +28,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       enabled: ${{ steps.check.outputs.enabled }}
+      indexnow_key: ${{ steps.build.outputs.indexnow_key }}
     steps:
       - name: Is GitHub Pages turned on?
         id: check
@@ -64,9 +65,18 @@ jobs:
         if: steps.check.outputs.enabled == 'true'
         uses: actions/configure-pages@v6
 
-      - name: Fill in addresses, version and date
+      - name: Fill in addresses, version, date and download size
+        id: build
         if: steps.check.outputs.enabled == 'true'
-        run: python3 scripts/build_website.py "${{ steps.pages.outputs.base_url }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # installer size of the newest release, shown on the pages (optional)
+          NSM_SETUP_BYTES="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" \
+            --jq '.assets[] | select(.name == "NetSpeedMeter-Setup.exe") | .size' 2>/dev/null || true)"
+          export NSM_SETUP_BYTES
+          python3 scripts/build_website.py "${{ steps.pages.outputs.base_url }}"
+          echo "indexnow_key=$(jq -r '.indexnow_key // ""' website/site.json)" >> "$GITHUB_OUTPUT"
 
       - name: Upload the website
         if: steps.check.outputs.enabled == 'true'
@@ -85,3 +95,42 @@ jobs:
       - name: Publish to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+      # Tell Bing, Yandex and other IndexNow search engines that the pages changed,
+      # so new versions show up in search (and in AI chat answers that use Bing) sooner.
+      # The key is public on purpose: it is the file <key>.txt on the website.
+      - name: Ping search engines (IndexNow)
+        continue-on-error: true
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          INDEXNOW_KEY: ${{ needs.build.outputs.indexnow_key }}
+        run: |
+          site="${PAGE_URL%/}"
+          python3 - "$site" "$INDEXNOW_KEY" <<'PY_EOF'
+          import json, re, sys, time, urllib.error, urllib.request
+          site, key = sys.argv[1], sys.argv[2]
+          if not re.fullmatch(r"[0-9a-f]{32}", key):
+              print("No IndexNow key in website/site.json; skipping."); sys.exit(0)
+          def get(url):
+              with urllib.request.urlopen(url, timeout=30) as r:
+                  return r.read().decode("utf-8")
+          for attempt in range(6):            # wait until the new version is live
+              try:
+                  sitemap = get(site + "/sitemap.xml")
+                  break
+              except Exception:
+                  time.sleep(10)
+          else:
+              print("The new pages are not reachable yet; skipping."); sys.exit(0)
+          urls = re.findall(r"<loc>([^<]+)</loc>", sitemap)
+          host = re.match(r"https?://([^/]+)", site).group(1)
+          body = json.dumps({"host": host, "key": key, "keyLocation": site + "/" + key + ".txt",
+                             "urlList": urls + [site + "/llms.txt"]}).encode()
+          req = urllib.request.Request("https://api.indexnow.org/indexnow", data=body,
+                                       headers={"Content-Type": "application/json; charset=utf-8"})
+          try:
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  print("IndexNow:", r.status, "for", len(urls) + 1, "addresses")
+          except urllib.error.HTTPError as e:
+              print("IndexNow answered", e.code, e.read()[:200])
+          PY_EOF

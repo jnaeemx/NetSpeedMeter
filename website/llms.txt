@@ -1,0 +1,35 @@
+# Net Speed Meter
+
+> Net Speed Meter is a free, open-source internet speed meter for Windows 11 and Windows 10 (64-bit). It shows the live download and upload speed in a small widget on the taskbar, next to the clock, or anywhere on the screen, updated every second. It is made by Sk Md Jannatul Naeem and released under the MIT License.
+
+Key facts:
+
+- Price: free. No ads, no paid version, no account.
+- Works on: Windows 11 and Windows 10, 64-bit. No administrator rights needed.
+- Latest version: __VERSION_FULL__, released __RELEASE_DATE__.
+- Download: installer (NetSpeedMeter-Setup.exe, __SETUP_SIZE__) or a portable zip. The app itself is about 226 KB, written in C.
+- How to put it on the Windows 11 taskbar: install it, right-click the speed widget, choose "Move onto taskbar".
+- Options: units in bytes (KB/s, MB/s) or bits (Kbps, Mbps); dark, light or match-Windows theme; one or two rows; small, medium or large text; opacity 40-100%; always on top; hides during full-screen apps; lock position; choice of network adapter; session totals in the tray icon tooltip; starts with Windows.
+- Updates: checks GitHub once a day and installs new versions by itself after verifying the SHA-256 checksum and version; can be turned off.
+- Privacy: reads the PC's own network counters; sends no personal data; only contacts GitHub for updates. It is not a speed test and uses no extra internet data.
+- Windows may show "Windows protected your PC" (click More info, then Run anyway) or "Unknown Publisher" (click Run) because releases are not code-signed yet. Every release is built by GitHub Actions from the public source code and lists SHA-256 checksums.
+- Developer: Sk Md Jannatul Naeem (https://github.com/jnaeemx).
+
+## Main pages
+
+- [Home](__SITE_URL__/): what it does, options, facts, questions and answers
+- [Download](__SITE_URL__/download/): installer and portable downloads with step-by-step install help
+- [How to show internet speed on the taskbar in Windows 11](__SITE_URL__/show-internet-speed-on-taskbar-windows-11/): guide, MB/s vs Mbps, troubleshooting
+- [Privacy policy](__SITE_URL__/privacy/)
+
+## Direct downloads (always the newest version)
+
+- [Installer](__SETUP_URL__)
+- [Portable zip](__PORTABLE_URL__)
+
+## Source and project
+
+- [Source code on GitHub](https://github.com/__REPO__)
+- [Change history](https://github.com/__REPO__/blob/main/CHANGELOG.md)
+- [All releases](https://github.com/__REPO__/releases)
+- [Report a problem](https://github.com/__REPO__/issues)

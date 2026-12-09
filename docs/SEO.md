@@ -1,5 +1,14 @@
 # Getting Net Speed Meter found (SEO)
 
+## Website settings you can change
+
+`website/site.json` holds the settings you may want to change without touching the pages:
+
+- **`donate_url`**: your donation page address (GitHub Sponsors, Buy Me a Coffee, Ko-fi, PayPal.me, a bKash payment link, ...). Paste it between the quotes, for example `"donate_url": "https://ko-fi.com/yourname"`, and commit. Every Donate button on the website (header, support section, footer) then opens it. While it's empty, the buttons say "Donate (link coming soon)" and lead to the support section.
+- **`indexnow_key`**: the public key that lets the website tell Bing and other search engines about changes (see below). Leave it as it is.
+
+The website updates by itself a few minutes after you commit.
+
 ## Already done in this repository
 
 - **Website** (`website/`, built by `scripts/build_website.py` and published by the *Website* workflow to GitHub Pages) with four pages: home/showcase, download (starts the download by itself), the guide *How to show internet speed on the taskbar in Windows 11*, and privacy. It has:
@@ -8,7 +17,13 @@
   - structured data (schema.org `SoftwareApplication`, `Person`, `WebSite`, `FAQPage`), so search engines understand it is free Windows software by Sk Md Jannatul Naeem
   - Open Graph / Twitter tags and a 1200×630 preview image (`og-image.png`), for good-looking links on Facebook, WhatsApp, X, LinkedIn and Discord
   - favicon and app icons, a fast page with no external fonts or trackers, mobile-friendly layout, dark mode
-  - a visible FAQ that answers common searches, breadcrumbs, and article markup for the guide
+  - a visible FAQ that answers common searches (15 questions, worded the way people ask search engines and AI assistants), breadcrumbs, and article markup for the guide
+  - structured data that is always in step with the page: the FAQ markup is generated from the visible questions at build time; also `HowTo` (install steps), `SoftwareSourceCode`, `WebPage` with dates, and the release date and installer size
+  - an "at a glance" facts table (price, Windows versions, size, version, privacy, license, developer): short, quotable facts that search engines and AI assistants (ChatGPT, Claude, Perplexity, Copilot, Gemini) can lift into answers
+  - **`llms.txt`**: a plain-text summary of the app for AI assistants, with links to every page and the downloads
+  - **`robots.txt`** that welcomes all crawlers, including AI search crawlers, and points to the sitemap
+  - **IndexNow**: after each website update the Website workflow tells Bing, Yandex and other IndexNow search engines which pages changed. Bing's index also feeds Copilot and ChatGPT search, so updates reach them sooner
+  - fast and accessible: no web fonts, trackers or frameworks; Lighthouse scores 100 for performance, accessibility, best practices and SEO on phone and desktop
   - permanent download links (`releases/latest/download/NetSpeedMeter-Setup.exe`) that always give the newest version
 - **GitHub repository**: description, topics and website link (set in the repository's *About* box), and a keyword-rich README with badges and a preview image.
 
@@ -20,7 +35,7 @@
    - Choose *HTML tag* verification, copy the `<meta name="google-site-verification" ...>` tag, and paste it in `website/index.html` on the line under the "Google Search Console" comment. Commit; the site updates by itself. Click *Verify*.
    - *Sitemaps* › submit `sitemap.xml`.
    - *URL inspection* › enter the home page › *Request indexing*.
-3. **Bing Webmaster Tools** (<https://www.bing.com/webmasters>): sign in and *Import from Google Search Console*. Bing also powers search in Windows and DuckDuckGo.
+3. **Bing Webmaster Tools** (<https://www.bing.com/webmasters>): sign in and *Import from Google Search Console*. Bing also powers search in Windows, DuckDuckGo, Copilot and ChatGPT search, so this matters for AI answers too.
 4. **Social preview on GitHub**: repository › **Settings › General › Social preview › Edit › Upload an image** › choose `website/og-image.png`.
 
 ## What brings the most visitors over time
@@ -35,6 +50,10 @@
 - **A short YouTube or blog how-to**, e.g. "How to show internet speed on the Windows 11 taskbar", linking to the website.
 
 Search engines usually take a few days to a few weeks to index a new site. Search Console shows progress.
+
+## Note about the github.io address
+
+Search engines and AI crawlers read `robots.txt` (and look for `llms.txt`) only at the very top of a domain. On `jnaeemx.github.io/NetSpeedMeter/` the files sit one folder down, so crawlers find the pages through the sitemap you submit in Search Console and Bing Webmaster Tools instead. Everything starts working fully on its own once the site moves to its own domain (next section).
 
 ## When you buy a domain later
 
