@@ -2,7 +2,5 @@
   "_help": "Website settings. Edit, commit, and the website updates by itself within a few minutes.",
   "donate_url": "",
   "_donate_help": "Paste your donation page address between the quotes, for example a GitHub Sponsors, Buy Me a Coffee, Ko-fi, PayPal.me or bKash payment link starting with https://. While it is empty, the Donate buttons show 'coming soon'.",
-  "goatcounter_code": "",
-  "_goatcounter_help": "Visitor counter. Sign up free at https://www.goatcounter.com (choose a code such as netspeedmeter), turn on Settings > 'Allow adding visitor counts on your website', then put the code here, for example \"goatcounter_code\": \"netspeedmeter\". While it is empty, no visitor counter is shown and nothing is counted.",
   "indexnow_key": "50f6dc8f2de059d11121dd07b8f47956"
 }

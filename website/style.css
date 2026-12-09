@@ -142,7 +142,6 @@ p { margin: 0 0 16px; }
 .stats li { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 10px; border-radius: 999px; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .22); color: #e8eeff; font-size: 15px; }
 .stats li b { color: #fff; font-size: 16px; }
 .stats svg { color: #6ee7a1; }
-.stats li + li svg { color: #fdba74; }
 .dl-panel .dl-count { margin-top: 6px; color: #c3cff5; }
 .dl-panel .dl-count b { color: #fff; }
 .foot-stats { display: flex; flex-wrap: wrap; gap: 6px 18px; }

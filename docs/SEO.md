@@ -5,12 +5,6 @@
 `website/site.json` holds the settings you may want to change without touching the pages:
 
 - **`donate_url`**: your donation page address (GitHub Sponsors, Buy Me a Coffee, Ko-fi, PayPal.me, a bKash payment link, ...). Paste it between the quotes, for example `"donate_url": "https://ko-fi.com/yourname"`, and commit. Every Donate button on the website (header, support section, footer) then opens it. While it's empty, the buttons say "Donate (link coming soon)" and lead to the support section.
-- **`goatcounter_code`**: turns on the **visitor counter**. GoatCounter is a free (for non-commercial sites), open-source and privacy-friendly visit counter that uses no cookies. To switch it on:
-  1. Sign up at <https://www.goatcounter.com> and choose a code, for example `netspeedmeter` (your stats page becomes `https://netspeedmeter.goatcounter.com`).
-  2. In GoatCounter, open **Settings**, tick **Allow adding visitor counts on your website**, and save.
-  3. Put the code in `site.json`: `"goatcounter_code": "netspeedmeter"`, and commit.
-
-  The total number of visitors then shows on the home page (next to the download count), in the "at a glance" table and in every page's footer, and the privacy page says that visits are counted. While the code is empty, nothing is counted and no counter is shown.
 - **`indexnow_key`**: the public key that lets the website tell Bing and other search engines about changes (see below). Leave it as it is.
 
 **Download counter:** the number of downloads comes from GitHub's own count for every file on every release (not the checksum files), so it includes automatic updates. The Website workflow reads it each time it builds the site: after each release, after each change, and by itself every 6 hours. (GitHub pauses scheduled runs in repositories with no activity for 60 days; any commit or a manual *Actions › Website › Run workflow* starts them again.)
