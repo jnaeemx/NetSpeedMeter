@@ -9,6 +9,8 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-09
+
 ### Added
 - The installer now shows the Net Speed Meter logo on its welcome and finish pages and in the corner of every step, and names the developer, Sk Md Jannatul Naeem, at the bottom.
 - The website has a sharp logo favicon (SVG) on every page, and shows the logo on the home page, the download page, the footer and the "page not found" page.
