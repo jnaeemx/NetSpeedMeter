@@ -42,7 +42,7 @@ jobs:
 
       - name: Check out the code
         if: steps.check.outputs.enabled == 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up Pages
         id: pages
