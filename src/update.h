@@ -5,8 +5,8 @@
  * Update:  downloads the new installer (installed copy) or NetSpeedMeter.exe (portable
  *          copy) from that release, checks its SHA-256 against the release's
  *          SHA256SUMS.txt and its embedded product name and version, and hands it
- *          back ready to run. Nothing is downloaded unless the user asks for it or
- *          has turned on automatic installation.
+ *          back ready to run. Automatic installation is on by default and can be
+ *          switched off in the app's Updates menu.
  */
 #ifndef NSM_UPDATE_H
 #define NSM_UPDATE_H
@@ -36,6 +36,7 @@ int Update_FindChecksum(const char *sums, const char *fileName, char out[65]);
 #define UPDATE_FAIL_DOWNLOAD  11  /* could not download                              */
 #define UPDATE_FAIL_VERIFY    12  /* checksum or version did not match               */
 #define UPDATE_FAIL_WRITE     13  /* could not save the file                         */
+#define UPDATE_CANCELLED      14  /* the user cancelled the download                 */
 
 BOOL           Update_IsConfigured(void);          /* FALSE in local builds without a repository */
 void           Update_Init(HWND notifyWindow, UINT checkMessage, UINT downloadMessage);
@@ -48,6 +49,8 @@ const wchar_t *Update_LatestDisplay(void);         /* e.g. L"1.3"    */
    otherwise the installer is saved in %TEMP%\NetSpeedMeter-Update\. */
 BOOL           Update_DownloadAsync(BOOL portable, const wchar_t *destPath);
 BOOL           Update_IsDownloading(void);
+void           Update_GetProgress(DWORD *done, DWORD *total);   /* bytes of the main file; total 0 = unknown */
+void           Update_CancelDownload(void);
 const wchar_t *Update_DownloadedFile(void);
 
 void           Update_OpenReleasePage(void);       /* latest release, or the newer one found */

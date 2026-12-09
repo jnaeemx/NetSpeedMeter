@@ -12,8 +12,10 @@ Net Speed Meter does not collect, store or send personal data.
 
 The app contacts the internet only for updates:
 
-- **Checking** for a new version: when you click **Updates › Check for updates now**, or once a day if **Check for updates automatically** is on. The installer asks you about this, the portable version starts with it off, and you can change it at any time in the menu. This is one HTTPS request to GitHub's public API (`api.github.com/repos/<this project>/releases/latest`).
-- **Updating**: only when you choose **Update now**, or if you turned on **Updates › Install updates automatically** (off unless you switch it on). The app downloads the new version of this project from its GitHub release (`github.com/<this project>/releases/download/...`), checks its SHA-256 checksum against the release's `SHA256SUMS.txt` and its embedded name and version number, and then installs it.
+- **Checking** for a new version: once a day, and when you click **Updates › Check for updates now**. This is one HTTPS request to GitHub's public API (`api.github.com/repos/<this project>/releases/latest`).
+- **Updating**: when a new version exists, the app downloads it from this project's GitHub release (`github.com/<this project>/releases/download/...`), checks its SHA-256 checksum against the release's `SHA256SUMS.txt` and its embedded name and version number, and then installs it.
+
+Automatic checks and installs are **on by default**. The installer shows this as "Keep Net Speed Meter up to date automatically", and the portable version says so in its first notification. Switch them off any time in the app's menu: **Updates › Check automatically** and **Updates › Install updates automatically**.
 
 These requests contain the app's name and version number; nothing about you, your PC or your network use. GitHub handles them under the [GitHub Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement), like any visit to a GitHub page.
 

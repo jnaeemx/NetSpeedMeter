@@ -28,7 +28,7 @@ $CHANGES
 | **NetSpeedMeter.exe** | The app on its own. The portable version's built-in updater uses this file. |
 | **SHA256SUMS.txt** | Checksums, to confirm your download is exactly the file built here. |
 
-**Already using Net Speed Meter?** Right-click it › **Updates › Check for updates now** › **Update now**. It downloads, checks and installs this version by itself and keeps your settings. (Versions before v1.2 open this page instead: just run the new installer.)
+**Already using Net Speed Meter?** v1.3 and newer install this update by themselves within a day; to get it now, right-click › **Updates › Check for updates now**. Using v1.2: **Check for updates now** › **Update now**. Older versions: download and run the installer once; your settings are kept.
 
 EOF
 

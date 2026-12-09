@@ -9,6 +9,13 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+### Changed
+- **Updates are now fully automatic.** Net Speed Meter checks GitHub once a day and installs new versions by itself (after checking them for integrity), then restarts and says "Updated to v1.x". Switch this off any time under **Updates › Install updates automatically**.
+- **Updates › Check for updates now** installs a newer version right away, with a progress window and a Cancel button. It no longer asks first or opens the GitHub page.
+- If an update fails, the app explains why and offers **Try again** (the download page is still there as a last resort).
+- The installer's option is now "Keep Net Speed Meter up to date automatically" (ticked by default). Updating keeps your earlier choice.
+- If you had update checks on, automatic installation is switched on once, and a notification tells you.
+
 ## [1.2.0] - 2026-12-09
 
 ### Added

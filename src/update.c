@@ -187,6 +187,7 @@ static wchar_t       g_latestW[64], g_latestDisplayW[32];
 static char          g_latestA[64];
 static wchar_t       g_destPath[MAX_PATH];
 static BOOL          g_destPortable;
+static volatile LONG g_dlDone, g_dlTotal, g_dlCancel;   /* progress of the main file */
 
 static void wfmt(wchar_t *buf, size_t n, const wchar_t *fmt, ...)
 {
@@ -210,10 +211,19 @@ BOOL Update_HasNewer(void) { return g_hasNewer != 0; }
 const wchar_t *Update_LatestTag(void) { return g_latestW; }
 const wchar_t *Update_LatestDisplay(void) { return g_latestDisplayW; }
 BOOL Update_IsDownloading(void) { return g_downloading != 0; }
+void Update_CancelDownload(void) { InterlockedExchange(&g_dlCancel, 1); }
+
+void Update_GetProgress(DWORD *done, DWORD *total)
+{
+    *done = (DWORD)g_dlDone;
+    *total = (DWORD)g_dlTotal;
+}
 const wchar_t *Update_DownloadedFile(void) { return g_destPath; }
 
-/* GET an https:// URL into memory (redirects are followed). Returns NULL on failure. */
-static char *HttpGet(const wchar_t *url, const wchar_t *headers, DWORD maxBytes, DWORD *status, DWORD *outLen)
+/* GET an https:// URL into memory (redirects are followed). Returns NULL on failure.
+   With progress = TRUE it reports bytes in g_dlDone/g_dlTotal and stops if cancelled. */
+static char *HttpGet(const wchar_t *url, const wchar_t *headers, DWORD maxBytes, DWORD *status, DWORD *outLen,
+                     BOOL progress)
 {
     HINTERNET session = NULL, connect = NULL, request = NULL;
     URL_COMPONENTSW uc;
@@ -249,6 +259,13 @@ static char *HttpGet(const wchar_t *url, const wchar_t *headers, DWORD maxBytes,
     if (!WinHttpReceiveResponse(request, NULL)) goto done;
     WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                         WINHTTP_HEADER_NAME_BY_INDEX, status, &size, WINHTTP_NO_HEADER_INDEX);
+    if (progress) {
+        DWORD total = 0;
+        size = sizeof(total);
+        if (WinHttpQueryHeaders(request, WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER,
+                                WINHTTP_HEADER_NAME_BY_INDEX, &total, &size, WINHTTP_NO_HEADER_INDEX))
+            InterlockedExchange(&g_dlTotal, (LONG)total);
+    }
 
     for (;;) {
         DWORD avail = 0, got = 0;
@@ -264,6 +281,10 @@ static char *HttpGet(const wchar_t *url, const wchar_t *headers, DWORD maxBytes,
         }
         if (!WinHttpReadData(request, buf + len, avail, &got) || got == 0) break;
         len += got;
+        if (progress) {
+            InterlockedExchange(&g_dlDone, (LONG)len);
+            if (g_dlCancel) { free(buf); buf = NULL; goto done; }
+        }
     }
     if (buf) {
         buf[len] = 0;
@@ -289,7 +310,7 @@ static DWORD WINAPI CheckThread(LPVOID param)
 
     wfmt(url, ARRAYSIZE(url), L"https://api.github.com/repos/%ls/releases/latest", APP_GITHUB_REPO);
     char *body = HttpGet(url, L"Accept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n",
-                         MAX_API_BODY, &status, &len);
+                         MAX_API_BODY, &status, &len, FALSE);
 
     if (status == 200 && body && Update_ExtractJsonString(body, "tag_name", tag, sizeof(tag)) &&
         Update_IsSafeTag(tag)) {
@@ -413,12 +434,13 @@ static DWORD WINAPI DownloadThread(LPVOID param)
     MultiByteToWideChar(CP_UTF8, 0, asset, -1, assetW, ARRAYSIZE(assetW));
     wfmt(url, ARRAYSIZE(url), L"https://github.com/%ls/releases/download/%ls/" L"SHA256SUMS.txt",
          APP_GITHUB_REPO, g_latestW);
-    sums = HttpGet(url, NULL, MAX_API_BODY, &status, &sumsLen);
+    sums = HttpGet(url, NULL, MAX_API_BODY, &status, &sumsLen, FALSE);
     if (status != 200 || !sums) goto done;
     if (!Update_FindChecksum(sums, asset, expected)) { result = UPDATE_FAIL_VERIFY; goto done; }
 
     wfmt(url, ARRAYSIZE(url), L"https://github.com/%ls/releases/download/%ls/%ls", APP_GITHUB_REPO, g_latestW, assetW);
-    file = HttpGet(url, NULL, MAX_FILE_BODY, &status, &len);
+    file = HttpGet(url, NULL, MAX_FILE_BODY, &status, &len, TRUE);
+    if (g_dlCancel) { result = UPDATE_CANCELLED; goto done; }
     if (status != 200 || !file || len < 1024) goto done;
 
     if (!Sha256Hex((const BYTE *)file, len, actual) || strcmp(actual, expected) != 0) {
@@ -446,6 +468,9 @@ BOOL Update_DownloadAsync(BOOL portable, const wchar_t *destPath)
     if (!Update_IsConfigured() || !g_hasNewer || !Update_IsSafeTag(g_latestA)) return FALSE;
     if (InterlockedCompareExchange(&g_downloading, 1, 0) != 0) return FALSE;
 
+    InterlockedExchange(&g_dlDone, 0);
+    InterlockedExchange(&g_dlTotal, 0);
+    InterlockedExchange(&g_dlCancel, 0);
     g_destPortable = portable;
     if (portable) {
         lstrcpynW(g_destPath, destPath, ARRAYSIZE(g_destPath));

@@ -16,8 +16,11 @@ off by right-clicking the widget.
 To remove it: right-click > untick "Start with Windows", then Exit, then
 delete the file.
 
-Privacy: the app reads your PC's own network counters and sends nothing
-anywhere. Update checks (Right-click > Updates) only happen when you ask,
-or after you turn on "Check automatically".
+Updates: the app keeps itself up to date. Once a day it checks GitHub
+and installs a new version automatically (checked for integrity first).
+Turn this off under Right-click > Updates.
+
+Privacy: the app reads your PC's own network counters and sends no
+personal data. It only contacts GitHub for updates.
 
 Copyright (c) 2026 Sk Md Jannatul Naeem. Licensed under the MIT License (see LICENSE.txt).

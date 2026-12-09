@@ -56,6 +56,7 @@ ShowInstDetails show
 ShowUninstDetails show
 
 Var AppWasRunning
+Var IsUpgrade
 
 ; ---------------------------------------------------------------------------
 ; Pages
@@ -125,7 +126,6 @@ Section "${APP_NAME} (required)" SecMain
   ; Choices below are recorded for the app; the optional sections switch them on.
   WriteRegStr   HKCU "${SETTINGS_KEY}" "InstallDir" "$INSTDIR"
   WriteRegDWORD HKCU "${SETTINGS_KEY}" "InstallerSetup" 1
-  WriteRegDWORD HKCU "${SETTINGS_KEY}" "AutoUpdate" 0
   DeleteRegValue HKCU "${RUN_KEY}" "NetSpeedMeter"
 
   ; Entry in Settings > Apps > Installed apps
@@ -153,8 +153,20 @@ Section "Start automatically when Windows starts" SecStartup
 SectionEnd
 
 !if "${PROJECT_URL}" != ""
-Section "Check for updates automatically" SecUpdates
-  WriteRegDWORD HKCU "${SETTINGS_KEY}" "AutoUpdate" 1
+Section "Keep Net Speed Meter up to date automatically" SecUpdates
+SectionEnd
+
+; Records the update choice. On an upgrade a ticked box keeps the user's existing settings.
+Section "-Update choice"
+  ${If} ${SectionIsSelected} ${SecUpdates}
+    ${If} $IsUpgrade != 1
+      WriteRegDWORD HKCU "${SETTINGS_KEY}" "AutoUpdate" 1
+      WriteRegDWORD HKCU "${SETTINGS_KEY}" "AutoInstall" 1
+    ${EndIf}
+  ${Else}
+    WriteRegDWORD HKCU "${SETTINGS_KEY}" "AutoUpdate" 0
+    WriteRegDWORD HKCU "${SETTINGS_KEY}" "AutoInstall" 0
+  ${EndIf}
 SectionEnd
 !endif
 
@@ -162,17 +174,19 @@ SectionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${SecMain}    "The ${APP_NAME} app and a Start menu shortcut."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecStartup} "Show the speed meter every time you sign in to Windows. You can change this later in the app's menu."
   !if "${PROJECT_URL}" != ""
-    !insertmacro MUI_DESCRIPTION_TEXT ${SecUpdates} "Once a day, ask GitHub (api.github.com) if a newer version exists, and offer to install it. No personal data is sent. Change this any time in the app's menu (Updates)."
+    !insertmacro MUI_DESCRIPTION_TEXT ${SecUpdates} "Once a day, check GitHub for a new version and install it automatically, after checking it for integrity. No personal data is sent. Change this any time in the app's menu (Updates)."
   !endif
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Function .onInit
   StrCpy $AppWasRunning 0
+  StrCpy $IsUpgrade 0
   ; Updating an existing installation (including silent updates started by the app):
   ; keep the user's current choices instead of the defaults.
   ClearErrors
   ReadRegDWORD $0 HKCU "${SETTINGS_KEY}" "InstallerSetup"
   ${If} $0 == 1
+    StrCpy $IsUpgrade 1
     ClearErrors
     ReadRegStr $1 HKCU "${RUN_KEY}" "NetSpeedMeter"
     ${If} ${Errors}

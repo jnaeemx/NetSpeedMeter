@@ -31,9 +31,10 @@
     <h2>The only network use: updates</h2>
     <p>The app contacts the internet only for updates:</p>
     <ul>
-      <li><b>Checking:</b> when you click <b>Updates › Check for updates now</b>, or once a day if <b>Check for updates automatically</b> is on. The installer asks you about this, the portable version starts with it off, and you can change it at any time in the menu. The check is one HTTPS request to GitHub's public API.</li>
-      <li><b>Updating:</b> only when you choose <b>Update now</b>, or if you turned on <b>Install updates automatically</b> (off unless you switch it on). The app then downloads the new version of this project from its GitHub release page, checks its SHA-256 checksum and version number, and installs it.</li>
+      <li><b>Checking:</b> once a day, and when you click <b>Updates › Check for updates now</b>. This is one HTTPS request to GitHub's public API.</li>
+      <li><b>Updating:</b> when a new version exists, the app downloads it from this project's GitHub release page, checks its SHA-256 checksum and version number, and installs it.</li>
     </ul>
+    <p>Automatic checks and installs are on by default. The installer shows this as "Keep Net Speed Meter up to date automatically", and the portable version says so in its first notification. Switch them off any time under <b>Updates</b> in the app's menu.</p>
     <p>These requests contain the app's name and version number and nothing about you, your PC or your internet use. GitHub handles them under the <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>.</p>
 
     <h2>This website</h2>

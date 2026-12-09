@@ -33,5 +33,4 @@ All members use multi-factor authentication for GitHub and SignPath.
 
 ## Privacy
 
-This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
-The only network feature is the optional update check, described in [PRIVACY.md](../PRIVACY.md): it is shown and chosen during installation, off by default in the portable version, and can be switched off at any time in the app's menu.
+The program sends no personal data. Its only network use is checking for and installing updates from this project's own GitHub releases, described in the [privacy policy](../PRIVACY.md). It is shown during installation ("Keep Net Speed Meter up to date automatically", which can be unticked), announced in the portable version's first notification, and can be switched off at any time in the app's menu (Updates).

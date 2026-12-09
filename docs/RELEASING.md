@@ -37,18 +37,20 @@ People see short names like **v1.3**. The full number behind it is 1.3.0 (that's
    - publishes the GitHub release **Net Speed Meter v1.3** with `NetSpeedMeter-Setup.exe`, `NetSpeedMeter-Portable.zip`, `NetSpeedMeter.exe` and `SHA256SUMS.txt`
    - refreshes the website
 
-4. **Done.** Within a day, apps with update checks on show "Net Speed Meter v1.3 is available. Click here to update". People who turned on *Install updates automatically* get it without doing anything. Anyone can also use **Updates › Check for updates now**.
+4. **Done.** Within a day, every copy of v1.3 or newer installs the new version by itself (unless the user switched automatic installs off; they get a "Click here to update" notification instead). Anyone can update at once with **Updates › Check for updates now**.
 
 > Prefer setting the number yourself? Put it in `VERSION`, add a matching `## [1.3.0] - date` section to `CHANGELOG.md`, and run the workflow with **current**. People who use git can also push a tag: `git tag v1.3.0 && git push origin v1.3.0` (it must match `VERSION`).
 
 ## How the in-app update works
 
-1. The app asks GitHub for the latest release (`releases/latest`) and compares its version with its own.
-2. On **Update now** it downloads `SHA256SUMS.txt` and the right file from that release: `NetSpeedMeter-Setup.exe` for an installed copy, `NetSpeedMeter.exe` for a portable one.
-3. It checks the file's SHA-256 against `SHA256SUMS.txt`, and that the file's built-in product name is "Net Speed Meter" with exactly the new version number. If anything doesn't match, nothing is installed.
+1. Once a day (and on **Updates › Check for updates now**) the app asks GitHub for the latest release (`releases/latest`) and compares its version with its own.
+2. If it's newer, the app updates by itself: automatically in the background, or with a progress window when the user clicked *Check for updates now*. It downloads `SHA256SUMS.txt` and the right file from that release: `NetSpeedMeter-Setup.exe` for an installed copy, `NetSpeedMeter.exe` for a portable one.
+3. It checks the file's SHA-256 against `SHA256SUMS.txt`, and that the file's built-in product name is "Net Speed Meter" with exactly the new version number. If anything doesn't match, nothing is installed and the user can try again.
 4. Installed copy: it runs the installer silently. The installer closes the app, keeps the user's choices, installs and starts the new version.
    Portable copy: it renames itself to `NetSpeedMeter.exe.old`, puts the new file in its place, starts it and exits. The new version removes the old file.
 5. The new version shows "Updated to Net Speed Meter v1.3".
+
+Users switch automatic installs off under **Updates › Install updates automatically**. Copies older than v1.3 can't install updates by themselves: v1.2 asks first, v1.1 only opens the release page.
 
 So **don't rename or remove the release files**, and always publish through the Release workflow, which creates them and their checksums.
 
