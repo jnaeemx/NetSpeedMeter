@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy – Net Speed Meter</title>
+  <meta name="description" content="Net Speed Meter does not collect, store or send personal data. Read what the app does on your PC and its only, optional, network request.">
+  <link rel="canonical" href="__SITE_URL__/privacy.html">
+  <meta name="theme-color" content="#1d4ed8">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Net Speed Meter">
+  <meta property="og:title" content="Privacy Policy – Net Speed Meter">
+  <meta property="og:url" content="__SITE_URL__/privacy.html">
+  <meta property="og:image" content="__SITE_URL__/og-image.png">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="./"><img src="icon-32.png" width="28" height="28" alt=""><span>Net Speed Meter</span></a>
+      <nav aria-label="Main"><a href="./">Home</a><a href="./#install">Install</a><a href="./#faq">FAQ</a><a href="https://github.com/__REPO__">GitHub</a></nav>
+    </div>
+  </header>
+  <main class="wrap page">
+    <h1>Privacy policy</h1>
+    <p><b>Net Speed Meter does not collect, store or send personal data.</b> Last updated __DATE__.</p>
+
+    <h2>What the app does on your PC</h2>
+    <ul>
+      <li>Once a second it reads the byte counters of your network adapters through Windows to calculate the speed. This stays in memory on your PC.</li>
+      <li>It saves its own settings (position, size, theme and so on) in your Windows user registry, under <code>HKEY_CURRENT_USER\Software\NetSpeedMeter</code>.</li>
+      <li>If "Start with Windows" is on, it adds one startup entry for your user account.</li>
+    </ul>
+
+    <h2>The only network request: checking for updates</h2>
+    <p>The app contacts the internet only to check for a newer version, and only when you click <b>Updates › Check for updates now</b>, or once a day if <b>Check for updates automatically</b> is on. The installer asks you about this; the portable version starts with it off; you can change it at any time in the menu.</p>
+    <p>The check is one HTTPS request to GitHub's public API. It contains the app's name and version number and nothing about you, your PC or your internet use. GitHub handles it under the <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>. Nothing is downloaded or installed unless you choose to.</p>
+
+    <h2>This website</h2>
+    <p>This website has no cookies, analytics or ads. It is hosted by GitHub Pages, and your browser asks GitHub's API for the newest version number to show the right download link.</p>
+
+    <h2>Uninstalling</h2>
+    <p>The uninstaller removes the app, its shortcut, its settings and its startup entry.</p>
+
+    <h2>Contact</h2>
+    <p>Questions? Open an issue on <a href="https://github.com/__REPO__/issues">GitHub</a>.</p>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap foot">
+      <p>© 2026 Sk Md Jannatul Naeem · <a href="https://github.com/__REPO__/blob/main/LICENSE">MIT License</a></p>
+      <p><a href="./">Home</a> · <a href="https://github.com/__REPO__">Source code</a> · <a href="https://github.com/__REPO__/releases">Releases</a></p>
+    </div>
+  </footer>
+</body>
+</html>

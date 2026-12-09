@@ -1,0 +1,126 @@
+<p align="center">
+  <img src="assets/icon-256.png" width="96" alt="Net Speed Meter icon">
+</p>
+
+<h1 align="center">Net Speed Meter</h1>
+
+<p align="center">
+  <b>Free, open-source internet speed meter for Windows 11 and 10.</b><br>
+  Shows your live <b>download ↓</b> and <b>upload ↑</b> speed in a tiny widget on the taskbar or anywhere on screen.<br>
+  Developed by <b>Sk Md Jannatul Naeem</b>.
+</p>
+
+<p align="center">
+  <a href="https://github.com/jnaeemx/NetSpeedMeter/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/jnaeemx/NetSpeedMeter?label=download&color=22c55e"></a>
+  <a href="https://github.com/jnaeemx/NetSpeedMeter/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/jnaeemx/NetSpeedMeter/total?color=2563eb"></a>
+  <a href="https://github.com/jnaeemx/NetSpeedMeter/actions/workflows/build.yml"><img alt="Build" src="https://github.com/jnaeemx/NetSpeedMeter/actions/workflows/build.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue"></a>
+  <img alt="Windows 11 and 10" src="https://img.shields.io/badge/Windows-11%20%7C%2010-0078D4">
+</p>
+
+<p align="center">
+  <a href="https://github.com/jnaeemx/NetSpeedMeter/releases/latest"><b>⬇ Download the latest version</b></a> ·
+  <a href="https://jnaeemx.github.io/NetSpeedMeter/"><b>🌐 Website</b></a>
+</p>
+
+<p align="center">
+  <img src="website/og-image.png" width="720" alt="Net Speed Meter widget showing download and upload speed on Windows 11">
+</p>
+
+<!-- Tip: add a screenshot here, e.g. docs/screenshot.png, and show it with ![Screenshot](docs/screenshot.png) -->
+
+## Show internet speed on the Windows 11 taskbar
+
+Windows 11 has no built-in network speed indicator on the taskbar. Net Speed Meter adds one: install it, right-click the speed widget and choose **Move onto taskbar**. It sits next to the clock and shows your download and upload speed, updated every second. It is a lightweight **net speed monitor**, **bandwidth meter** and **network traffic monitor** in one, without ads or tracking.
+
+## Features
+
+- Live download and upload speed, updated every second
+- Small floating widget: drag it anywhere, or right-click › **Move onto taskbar**
+- Stays on top, and hides itself while a game or video is full screen
+- Tray icon: hover to see speeds and how much you used this session
+- Units in KB/s · MB/s or Kbps · Mbps, three text sizes, one or two rows
+- Dark, light or "match Windows" theme, adjustable opacity
+- Choose one network adapter or count them all
+- Starts with Windows (you can turn this off)
+- Tells you when a new version is out (optional)
+- Sharp on high-DPI screens, uses almost no CPU or memory, about 220 KB
+- No ads, no tracking, no account
+
+## Install
+
+1. Open the [latest release](../../releases/latest).
+2. Download **NetSpeedMeter-Setup-x.y.z.exe** and run it.
+   No administrator rights are needed; it installs for your Windows account only.
+
+Prefer no installer? Download the **portable** zip, move `NetSpeedMeter.exe` to a permanent folder (for example `Documents\NetSpeedMeter`) and run it.
+
+To uninstall: **Settings › Apps › Installed apps › Net Speed Meter › Uninstall**.
+
+### "Windows protected your PC"?
+
+New apps that are not yet code-signed get this warning from Microsoft Defender SmartScreen. It does not mean anything was found in the file. Click **More info**, then **Run anyway**.
+Every release is built automatically from the public source code in this repository by GitHub Actions, and each release lists SHA-256 checksums. More: [docs/WINDOWS-WARNINGS.md](docs/WINDOWS-WARNINGS.md).
+
+## How to use
+
+| Action | How |
+| --- | --- |
+| Move the widget | Drag it with the mouse |
+| All options | Right-click the widget or the tray icon |
+| Show or hide the widget | Left-click the tray icon |
+| Speeds and session totals | Hover over the tray icon |
+| Put it next to the clock | Right-click › Move onto taskbar |
+| Quit | Right-click › Exit |
+
+## Privacy
+
+Net Speed Meter reads your PC's own network counters. It sends nothing anywhere, except a version check to GitHub when you click **Check for updates** or turn on automatic checks (asked during installation). Details: [PRIVACY.md](PRIVACY.md).
+
+## Build it yourself
+
+You need MinGW-w64 and NSIS. On Ubuntu/Debian or WSL:
+
+```sh
+sudo apt install gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 nsis zip
+bash scripts/build.sh       # app + installer + portable zip, into dist/
+bash scripts/build.sh exe   # only build/NetSpeedMeter.exe
+```
+
+On Windows you can use [MSYS2](https://www.msys2.org): in its UCRT64 shell run
+`pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-nsis zip` and then `bash scripts/build.sh`.
+
+Unit tests: `cc -std=c11 -DNSM_PARSE_ONLY -Isrc tests/test_update.c src/update.c -o test_update && ./test_update`
+
+### Project layout
+
+| Path | What's there |
+| --- | --- |
+| `src/main.c` | The app: widget, tray icon, menu, speed measurement, settings |
+| `src/update.c` | Optional check for a newer release on GitHub |
+| `src/app.rc`, `src/app.manifest` | Icon, version info, Windows 11 DPI and visual-style settings |
+| `assets/` | Icon (`app.ico`) and the script that draws it (`make_icon.py`) |
+| `installer/installer.nsi` | Windows installer (NSIS) |
+| `scripts/build.sh` | Builds everything |
+| `website/` | The project website (published to GitHub Pages by `pages.yml`) |
+| `.github/workflows/` | Automatic builds (`build.yml`), releases (`release.yml`) and website (`pages.yml`) |
+| `VERSION`, `CHANGELOG.md` | Current version number and the list of changes |
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Maintainers: first-time setup is in [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md), publishing a new version in [docs/RELEASING.md](docs/RELEASING.md), and search-engine visibility in [docs/SEO.md](docs/SEO.md).
+
+## Code signing policy
+
+Windows releases are built only by GitHub Actions from this public repository.
+This project intends to sign them through the [SignPath Foundation](https://signpath.org) open-source program; until it is accepted, releases are unsigned.
+Team roles, approvals and the privacy statement are in the full [code signing policy](docs/CODE_SIGNING_POLICY.md).
+
+<!-- After SignPath Foundation accepts the project, replace the two lines above with:
+Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+-->
+
+## License
+
+Copyright © 2026 Sk Md Jannatul Naeem. Released under the [MIT License](LICENSE): free to use, change and share.

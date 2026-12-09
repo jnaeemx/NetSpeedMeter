@@ -1,0 +1,42 @@
+# Builds and tests every change. The finished files appear under
+# Actions > (this run) > Artifacts, so you can try a change before releasing it.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 nsis zip
+
+      - name: Unit tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -DNSM_PARSE_ONLY -Isrc \
+            tests/test_update.c src/update.c -o "$RUNNER_TEMP/test_update"
+          "$RUNNER_TEMP/test_update"
+
+      - name: Build app, installer and portable zip
+        run: bash scripts/build.sh all
+
+      - name: Upload test build
+        uses: actions/upload-artifact@v7
+        with:
+          name: NetSpeedMeter-test-build
+          path: dist/
+          retention-days: 14

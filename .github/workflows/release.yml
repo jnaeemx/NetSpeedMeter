@@ -1,0 +1,159 @@
+# Publishes a new version.
+#
+# How to release (see docs/RELEASING.md):
+#   1. Put the new number in the VERSION file (for example 1.2.0) and describe the
+#      changes under "## [1.2.0]" in CHANGELOG.md. Commit.
+#   2. GitHub > Actions > Release > "Run workflow".
+#
+# The workflow builds the app, signs it when SignPath is set up (optional, free for
+# open source), and creates the GitHub release with the installer, portable zip and
+# checksums. Users of the app are told about the new version automatically.
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write       # create the release and its tag
+  actions: read         # SignPath downloads the uploaded build artifact
+  id-token: write       # build provenance attestation
+  attestations: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, sign and publish
+    runs-on: ubuntu-24.04
+    env:
+      # Signing turns on by itself once this secret exists (see docs/WINDOWS-WARNINGS.md).
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v6
+
+      - name: Read and check the version
+        id: version
+        run: |
+          VERSION="$(tr -d ' \r\n' < VERSION)"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The VERSION file must contain a number like 1.2.0 (found '$VERSION')."
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the VERSION file ($VERSION)."
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" != "tag" ] && git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::Version $VERSION has already been released. Put a higher number in the VERSION file first."
+            exit 1
+          fi
+          if ! grep -qF "## [$VERSION]" CHANGELOG.md; then
+            echo "::warning::CHANGELOG.md has no '## [$VERSION]' section, so the release notes will be short."
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 nsis zip
+
+      - name: Unit tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -DNSM_PARSE_ONLY -Isrc \
+            tests/test_update.c src/update.c -o "$RUNNER_TEMP/test_update"
+          "$RUNNER_TEMP/test_update"
+
+      - name: Build NetSpeedMeter.exe
+        run: bash scripts/build.sh exe
+
+      # ---- Optional code signing, step 1 of 2: the app itself ---------------
+      - name: Upload app for signing
+        id: upload-exe
+        if: env.SIGNPATH_API_TOKEN != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-exe
+          path: build/NetSpeedMeter.exe
+          if-no-files-found: error
+
+      - name: Sign app (SignPath)
+        if: env.SIGNPATH_API_TOKEN != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-exe.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed/exe
+
+      - name: Use the signed app
+        if: env.SIGNPATH_API_TOKEN != ''
+        run: cp signed/exe/NetSpeedMeter.exe build/NetSpeedMeter.exe
+
+      - name: Build installer and portable zip
+        run: |
+          bash scripts/build.sh installer build/NetSpeedMeter.exe
+          bash scripts/build.sh portable build/NetSpeedMeter.exe
+
+      # ---- Optional code signing, step 2 of 2: the installer -----------------
+      - name: Upload installer for signing
+        id: upload-setup
+        if: env.SIGNPATH_API_TOKEN != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-setup
+          path: dist/NetSpeedMeter-Setup-${{ steps.version.outputs.version }}.exe
+          if-no-files-found: error
+
+      - name: Sign installer (SignPath)
+        if: env.SIGNPATH_API_TOKEN != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed/setup
+
+      - name: Use the signed installer
+        if: env.SIGNPATH_API_TOKEN != ''
+        run: cp signed/setup/NetSpeedMeter-Setup-*.exe dist/
+
+      # ---- Publish -----------------------------------------------------------
+      - name: Checksums
+        run: bash scripts/build.sh checksums
+
+      - name: Build provenance attestation
+        uses: actions/attest-build-provenance@v3
+        continue-on-error: true
+        with:
+          subject-path: |
+            dist/*.exe
+            dist/*.zip
+
+      - name: Write release notes
+        env:
+          SIGNED: ${{ env.SIGNPATH_API_TOKEN != '' }}
+        run: bash scripts/release-notes.sh "${{ steps.version.outputs.version }}" > "$RUNNER_TEMP/notes.md"
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" dist/* \
+            --title "Net Speed Meter ${{ steps.version.outputs.version }}" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --target "$GITHUB_SHA"
