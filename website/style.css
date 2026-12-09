@@ -137,6 +137,18 @@ p { margin: 0 0 16px; }
 .not-windows .btn { margin-right: 6px; }
 .copied { font-size: 14px; color: inherit; margin-left: 4px; }
 
+[data-stat="none"] { display: none !important; }
+.stats { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; padding: 0; margin: 18px 0 0; }
+.stats li { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 10px; border-radius: 999px; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .22); color: #e8eeff; font-size: 15px; }
+.stats li b { color: #fff; font-size: 16px; }
+.stats svg { color: #6ee7a1; }
+.stats li + li svg { color: #fdba74; }
+.dl-panel .dl-count { margin-top: 6px; color: #c3cff5; }
+.dl-panel .dl-count b { color: #fff; }
+.foot-stats { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.foot-stats span { display: inline-flex; align-items: center; gap: 6px; }
+.foot-stats b { color: #fff; }
+
 /* taskbar (hero, preview and guide page) */
 .taskbar { position: relative; display: flex; align-items: center; justify-content: flex-end; background: var(--bar); color: #fff; }
 .hero-taskbar { position: relative; z-index: 2; }

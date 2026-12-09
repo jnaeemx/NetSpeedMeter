@@ -13,6 +13,8 @@ on:
       - 'CHANGELOG.md'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
+  schedule:
+    - cron: '23 */6 * * *'   # refresh the download counter every 6 hours
 
 permissions:
   contents: read
@@ -78,7 +80,12 @@ jobs:
             --jq '.assets[] | select(.name == "NetSpeedMeter-Setup.exe") | .size' 2>/dev/null || true)"
           NSM_APP_BYTES="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" \
             --jq '.assets[] | select(.name == "NetSpeedMeter.exe") | .size' 2>/dev/null || true)"
-          export NSM_SETUP_BYTES NSM_APP_BYTES
+          # total downloads of the app files on all releases (not the checksum files)
+          NSM_DOWNLOADS="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate \
+            --jq '[.[].assets[] | select(.name | test("SHA256SUMS") | not) | .download_count] | add // 0' 2>/dev/null \
+            | awk '{ s += $1 } END { print s + 0 }' || true)"
+          echo "Downloads so far: ${NSM_DOWNLOADS:-unknown}"
+          export NSM_SETUP_BYTES NSM_APP_BYTES NSM_DOWNLOADS
           python3 scripts/build_website.py "${{ steps.pages.outputs.base_url }}"
           echo "indexnow_key=$(jq -r '.indexnow_key // ""' website/site.json)" >> "$GITHUB_OUTPUT"
 
@@ -104,6 +111,7 @@ jobs:
       # so new versions show up in search (and in AI chat answers that use Bing) sooner.
       # The key is public on purpose: it is the file <key>.txt on the website.
       - name: Ping search engines (IndexNow)
+        if: github.event_name != 'schedule'   # only when pages really changed
         continue-on-error: true
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}

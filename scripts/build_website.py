@@ -140,10 +140,19 @@ def site_settings():
     donate = str(cfg.get("donate_url", "")).strip()
     if donate and not re.match(r"^https://[^\s\"'<>]+$", donate):
         sys.exit("error: donate_url in website/site.json must start with https:// (found %r)" % donate)
+    gc = str(cfg.get("goatcounter_code", "")).strip().lower()
+    if gc and not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,49}", gc):
+        sys.exit("error: goatcounter_code in website/site.json should look like netspeedmeter (found %r)" % gc)
     key = str(cfg.get("indexnow_key", "")).strip()
     if key and not re.fullmatch(r"[0-9a-f]{32}", key):
         sys.exit("error: indexnow_key in website/site.json must be 32 hex characters")
-    return {"donate": donate, "indexnow": key}
+    return {"donate": donate, "indexnow": key, "goatcounter": gc}
+
+
+def download_count():
+    """Total downloads of the app files on all releases, from the Website workflow."""
+    n = os.environ.get("NSM_DOWNLOADS", "").strip()
+    return int(n) if n.isdigit() else 0
 
 
 def changelog_html(version):
@@ -197,6 +206,10 @@ def main():
     released_text = date_text(released)
     download = "https://github.com/%s/releases/latest/download/" % repo
     cfg = site_settings()
+    downloads = download_count()
+    gc = cfg["goatcounter"]
+    analytics_tag = ('<script data-goatcounter="https://%s.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>' % gc
+                     if gc else "")
 
     partials = {}
     pdir = os.path.join(SRC, "_partials")
@@ -238,6 +251,16 @@ def main():
                 "__DONATE_URL__": cfg["donate"] or root + "#support",
                 "__DONATE_LABEL__": "Donate" if cfg["donate"] else "Donate (link coming soon)",
                 "__DONATE_STATE__": "ready" if cfg["donate"] else "soon",
+                # download and visitor counters (each is hidden while it has nothing to show)
+                "__DOWNLOADS__": "{:,}".format(downloads),
+                "__DOWNLOADS_STATE__": "ready" if downloads > 0 else "none",
+                "__GOATCOUNTER__": gc,
+                "__ANALYTICS_TAG__": analytics_tag,
+                "__ANALYTICS_NOTE__": (
+                    "This website counts visits with GoatCounter, an open-source, privacy-friendly service: it uses "
+                    "no cookies, doesn't follow you to other sites and keeps no personal data. Only the total number "
+                    "of visitors is shown on the site." if gc else
+                    "This website doesn't count or track visitors."),
                 "__ROOT__": root,
                 "__SITE_URL__": site,
                 "__REPO__": repo,

@@ -1,7 +1,7 @@
 // Net Speed Meter website. Everything here is optional polish: the page and all
 // download links work without it. No cookies, no tracking.
-// (Version, date and installer size are written into the pages when the site is
-// built, after every release, so the page makes no requests to other sites.)
+// (Version, date, sizes and the download count are written into the pages when
+// the site is built: after every release and every few hours.)
 //  2. illustrative speed numbers that move like real traffic
 //  3. the "Make it fit your taskbar" option preview
 //  4. a note and share/copy buttons for visitors on phones, Macs and Linux
@@ -187,7 +187,25 @@
     update();
   }
 
-  // 8. Blog posts: fold the contents on small screens, and mark the section being read
+  // 8. Visitor counter: only when a GoatCounter code is set in website/site.json
+  var visitorEls = $all('[data-stat="visitors"][data-goatcounter]').filter(function (el) {
+    return /^[a-z0-9][a-z0-9-]{1,49}$/.test(el.getAttribute("data-goatcounter") || "");
+  });
+  if (visitorEls.length && window.fetch) {
+    var code = visitorEls[0].getAttribute("data-goatcounter");
+    fetch("https://" + code + ".goatcounter.com/counter/TOTAL.json")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.count) return;
+        visitorEls.forEach(function (el) {
+          el.querySelectorAll("[data-visitors]").forEach(function (b) { b.textContent = String(d.count).trim(); });
+          el.hidden = false;
+        });
+      })
+      .catch(function () { /* counter unavailable: keep it hidden */ });
+  }
+
+  // 9. Blog posts: fold the contents on small screens, and mark the section being read
   var toc = document.querySelector(".post-toc");
   if (toc) {
     if (window.matchMedia && window.matchMedia("(max-width: 1000px)").matches) toc.removeAttribute("open");

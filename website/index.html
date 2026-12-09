@@ -143,6 +143,11 @@
             <span class="copied" role="status" aria-live="polite"></span>
           </div>
 
+          <ul class="stats" aria-label="Net Speed Meter in numbers">
+            <li data-stat="__DOWNLOADS_STATE__" title="Counted by GitHub: all versions, including automatic updates"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M11 3h2v10.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17zM5 19h14v2H5z"/></svg><b>__DOWNLOADS__</b> downloads</li>
+            <li data-stat="visitors" data-goatcounter="__GOATCOUNTER__" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3a4 4 0 100 8 4 4 0 000-8zm0 2a2 2 0 110 4 2 2 0 010-4z"/></svg><b data-visitors>0</b> visitors</li>
+          </ul>
+
           <ul class="ticks" aria-label="In short">
             <li>No ads</li>
             <li>No account</li>
@@ -304,6 +309,8 @@
               <tr><th scope="row">Price</th><td>Free. No ads, no paid version, no account</td></tr>
               <tr><th scope="row">Works on</th><td>Windows 11 and Windows 10, 64-bit</td></tr>
               <tr><th scope="row">Latest version</th><td><span data-version-only>__VERSION_FULL__</span>, released <time datetime="__RELEASE_DATE__">__RELEASE_DATE_TEXT__</time></td></tr>
+              <tr data-stat="__DOWNLOADS_STATE__"><th scope="row">Downloads so far</th><td><b>__DOWNLOADS__</b>, counted by GitHub (all versions, including automatic updates)</td></tr>
+              <tr data-stat="visitors" data-goatcounter="__GOATCOUNTER__" hidden><th scope="row">Website visitors</th><td><b data-visitors>0</b> so far</td></tr>
               <tr><th scope="row">Download size</th><td><span data-size-only>__SETUP_SIZE__</span> installer, or a portable zip</td></tr>
               <tr><th scope="row">Administrator rights</th><td>Not needed</td></tr>
               <tr><th scope="row">Data it collects</th><td>None. It only contacts GitHub to check for updates, which you can turn off</td></tr>
