@@ -137,7 +137,7 @@ jobs:
         run: bash scripts/build.sh checksums
 
       - name: Build provenance attestation
-        uses: actions/attest-build-provenance@v3
+        uses: actions/attest-build-provenance@v4
         continue-on-error: true
         with:
           subject-path: |
