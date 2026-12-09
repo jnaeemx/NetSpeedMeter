@@ -9,6 +9,8 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-09
+
 ### Added
 - The app, the installer and the portable zip now include **THIRD-PARTY-NOTICES.txt**, with the licenses of the open-source parts built into them (the mingw-w64 and GCC runtime code in the app, and NSIS in the installer).
 - The About window mentions these open-source parts and where to find their notices.
