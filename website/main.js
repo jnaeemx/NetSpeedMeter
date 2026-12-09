@@ -13,14 +13,14 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (rel) {
         if (!rel || !rel.tag_name) return;
-        var version = String(rel.tag_name).replace(/^v/i, "");
+        var version = String(rel.tag_name).replace(/^v/i, "").replace(/^(\d+\.\d+)\.0$/, "$1");   // v1.2.0 -> 1.2
         var setup = (rel.assets || []).filter(function (a) { return /^NetSpeedMeter-Setup.*\.exe$/i.test(a.name); })[0];
         var kb = setup ? Math.round(setup.size / 1024) : null;
         document.querySelectorAll("[data-version]").forEach(function (el) {
-          el.textContent = "Version " + version + (kb ? " · " + kb + " KB" : "") +
+          el.textContent = "Version v" + version + (kb ? " · " + kb + " KB" : "") +
             " · No admin rights needed · Windows 11 / 10 (64-bit)";
         });
-        document.querySelectorAll("[data-version-only]").forEach(function (el) { el.textContent = version; });
+        document.querySelectorAll("[data-version-only]").forEach(function (el) { el.textContent = "v" + version; });
       })
       .catch(function () { /* keep the built-in text */ });
   }

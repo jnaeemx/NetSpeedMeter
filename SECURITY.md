@@ -23,3 +23,7 @@ We aim to reply within 7 days.
   gh attestation verify NetSpeedMeter-Setup.exe --repo jnaeemx/NetSpeedMeter
   ```
 - Once code signing is active, right-click the file › **Properties** › **Digital Signatures** shows the signature.
+
+## Updates
+
+The app updates itself only from this repository's GitHub releases. Before installing, it checks the downloaded file's SHA-256 against the release's `SHA256SUMS.txt` and checks that the file is "Net Speed Meter" with exactly the expected version number. If anything does not match, nothing is installed. Protect the release process: keep two-factor authentication on for everyone with write access.

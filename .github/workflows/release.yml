@@ -1,23 +1,33 @@
 # Publishes a new version.
 #
 # How to release (see docs/RELEASING.md):
-#   1. Put the new number in the VERSION file (for example 1.2.0) and describe the
-#      changes under "## [1.2.0]" in CHANGELOG.md. Commit.
-#   2. GitHub > Actions > Release > "Run workflow".
+#   1. Describe your changes under "## [Unreleased]" in CHANGELOG.md and commit.
+#   2. GitHub > Actions > Release > Run workflow > pick what to raise > Run workflow.
+#        minor   = new features   v1.2 -> v1.3   (most releases)
+#        patch   = small fixes    v1.2 -> v1.2.1
+#        major   = big changes    v1.9 -> v2.0
+#        current = use the number already in the VERSION file
 #
-# The workflow builds the app, signs it when SignPath is set up (optional, free for
-# open source), and creates the GitHub release with the installer, portable zip and
-# checksums. Users of the app are told about the new version automatically.
+# The workflow sets the new number in VERSION and CHANGELOG.md, builds and tests the app,
+# signs it when SignPath is set up (optional, free for open source), publishes the GitHub
+# release and refreshes the website. Apps with update checks on find the new version
+# within a day, or at once with Updates > Check for updates now.
 name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version to release: minor = new features (v1.2 → v1.3), patch = small fixes (v1.2 → v1.2.1), major = big changes (v1.x → v2.0), current = the number in the VERSION file'
+        type: choice
+        options: [minor, patch, major, current]
+        default: minor
   push:
     tags: ['v*.*.*']
 
 permissions:
-  contents: write       # create the release and its tag
-  actions: read         # SignPath downloads the uploaded build artifact
+  contents: write       # commit the new version number, create the release and its tag
+  actions: write        # read the build artifact for SignPath; start the Website workflow
   id-token: write       # build provenance attestation
   attestations: write
 
@@ -36,27 +46,56 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@v7
 
-      - name: Read and check the version
+      - name: Set the version number
         id: version
+        env:
+          BUMP: ${{ inputs.bump || 'current' }}
         run: |
-          VERSION="$(tr -d ' \r\n' < VERSION)"
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::The VERSION file must contain a number like 1.2.0 (found '$VERSION')."
-            exit 1
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VERSION="$(tr -d ' \r\n' < VERSION)"
+            if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match the VERSION file ($VERSION)."
+              exit 1
+            fi
+          else
+            if [ "$GITHUB_REF_NAME" != "main" ]; then
+              echo "::error::Run the Release workflow on the main branch."
+              exit 1
+            fi
+            if [ "$BUMP" = "current" ]; then
+              VERSION="$(tr -d ' \r\n' < VERSION)"
+            else
+              VERSION="$(python3 scripts/bump_version.py "$BUMP" --dry-run)"
+            fi
+            if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::The VERSION file must contain a number like 1.2.0 (found '$VERSION')."
+              exit 1
+            fi
+            if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+              echo "::error::Version $VERSION has already been released. Choose minor, patch or major."
+              exit 1
+            fi
+            if [ "$BUMP" != "current" ]; then
+              python3 scripts/bump_version.py "$BUMP" >/dev/null
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add VERSION CHANGELOG.md
+              git commit -m "Release v$VERSION"
+              git push origin HEAD:main
+            fi
           fi
-          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match the VERSION file ($VERSION)."
-            exit 1
-          fi
-          if [ "$GITHUB_REF_TYPE" != "tag" ] && git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
-            echo "::error::Version $VERSION has already been released. Put a higher number in the VERSION file first."
-            exit 1
-          fi
+          IFS=. read -r MA MI PA <<< "$VERSION"
+          if [ "$PA" = 0 ]; then DISPLAY="$MA.$MI"; else DISPLAY="$VERSION"; fi
           if ! grep -qF "## [$VERSION]" CHANGELOG.md; then
             echo "::warning::CHANGELOG.md has no '## [$VERSION]' section, so the release notes will be short."
           fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$VERSION"
+            echo "display=$DISPLAY"
+            echo "tag=v$VERSION"
+            echo "sha=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+          echo "Releasing v$DISPLAY ($VERSION) from $(git rev-parse --short HEAD)"
 
       - name: Install build tools
         run: |
@@ -100,7 +139,7 @@ jobs:
         if: env.SIGNPATH_API_TOKEN != ''
         run: cp signed/exe/NetSpeedMeter.exe build/NetSpeedMeter.exe
 
-      - name: Build installer and portable zip
+      - name: Build installer and portable files
         run: |
           bash scripts/build.sh installer build/NetSpeedMeter.exe
           bash scripts/build.sh portable build/NetSpeedMeter.exe
@@ -154,6 +193,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "${{ steps.version.outputs.tag }}" dist/* \
-            --title "Net Speed Meter ${{ steps.version.outputs.version }}" \
+            --title "Net Speed Meter v${{ steps.version.outputs.display }}" \
             --notes-file "$RUNNER_TEMP/notes.md" \
-            --target "$GITHUB_SHA"
+            --target "${{ steps.version.outputs.sha }}"
+
+      - name: Refresh the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main || echo "::warning::Could not start the Website workflow. Run it from the Actions tab."

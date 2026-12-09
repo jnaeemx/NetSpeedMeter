@@ -1,49 +1,63 @@
 # Publishing a new version
 
-You can do all of this in the browser on github.com, without installing anything.
+Everything happens on github.com; you don't need to install anything.
 
-## Every time you update
+## Version names
+
+| You changed… | Choose | Example |
+| --- | --- | --- |
+| New features or noticeable improvements | **minor** | v1.2 → **v1.3** |
+| Only small fixes | **patch** | v1.3 → **v1.3.1** |
+| Something big (a redesign, things working differently) | **major** | v1.9 → **v2.0** |
+
+People see short names like **v1.3**. The full number behind it is 1.3.0 (that's what is in the `VERSION` file and the release tag `v1.3.0`).
+
+## Every time you release
 
 1. **Make your changes** to the code (or merge a pull request).
-   After each change, the **Build** workflow compiles and tests everything. If it shows a red ✗ under **Actions**, open it to see the error.
-   Its **Artifacts** section has a test build you can try first.
+   The **Build** workflow compiles and tests every change. If it shows a red ✗ under **Actions**, open it to see the error. Its **Artifacts** section has a test build you can try.
 
-2. **Pick the new version number** and write it in the `VERSION` file (just the number, e.g. `1.2.0`):
-   - small fix → raise the last number: `1.1.0` → `1.1.1`
-   - new feature → raise the middle number: `1.1.1` → `1.2.0`
-   - big change → raise the first number: `1.2.0` → `2.0.0`
-
-3. **Describe the changes** at the top of `CHANGELOG.md`:
+2. **Write down what changed** under `## [Unreleased]` at the top of `CHANGELOG.md`:
    ```markdown
-   ## [1.2.0] - 2026-12-20
+   ## [Unreleased]
+
    ### Added
    - Shows the network name in the tooltip.
+
    ### Fixed
    - Widget no longer hides behind the taskbar after sleep.
    ```
-   This text becomes the release notes.
+   Commit it. This text becomes the release notes and the "What's new" on the website.
 
-4. **Commit** both files to the `main` branch.
+3. **Release:** **Actions › Release › Run workflow**, choose **minor**, **patch** or **major**, and click **Run workflow**.
 
-5. **Release:** go to **Actions › Release › Run workflow › Run workflow**.
-   In about 2 minutes (longer if signing needs your approval), the new version appears under **Releases** with:
-   - `NetSpeedMeter-Setup.exe` (installer)
-   - `NetSpeedMeter-Portable.zip`
-   - `SHA256SUMS.txt`
+   The workflow then, by itself:
+   - picks the next number, writes it into `VERSION` and turns *Unreleased* into that version in `CHANGELOG.md` (commit "Release v1.3")
+   - builds and tests the app, the installer and the portable files (and signs them once code signing is set up)
+   - publishes the GitHub release **Net Speed Meter v1.3** with `NetSpeedMeter-Setup.exe`, `NetSpeedMeter-Portable.zip`, `NetSpeedMeter.exe` and `SHA256SUMS.txt`
+   - refreshes the website
 
-6. **Done.** Users who have update checks on get a notification within a day; anyone can also click *Right-click › Updates › Check for updates now*.
+4. **Done.** Within a day, apps with update checks on show "Net Speed Meter v1.3 is available. Click here to update". People who turned on *Install updates automatically* get it without doing anything. Anyone can also use **Updates › Check for updates now**.
 
-> Alternative for people who use git: `git tag v1.2.0 && git push origin v1.2.0` starts the same release workflow. The tag must match the `VERSION` file.
+> Prefer setting the number yourself? Put it in `VERSION`, add a matching `## [1.3.0] - date` section to `CHANGELOG.md`, and run the workflow with **current**. People who use git can also push a tag: `git tag v1.3.0 && git push origin v1.3.0` (it must match `VERSION`).
+
+## How the in-app update works
+
+1. The app asks GitHub for the latest release (`releases/latest`) and compares its version with its own.
+2. On **Update now** it downloads `SHA256SUMS.txt` and the right file from that release: `NetSpeedMeter-Setup.exe` for an installed copy, `NetSpeedMeter.exe` for a portable one.
+3. It checks the file's SHA-256 against `SHA256SUMS.txt`, and that the file's built-in product name is "Net Speed Meter" with exactly the new version number. If anything doesn't match, nothing is installed.
+4. Installed copy: it runs the installer silently. The installer closes the app, keeps the user's choices, installs and starts the new version.
+   Portable copy: it renames itself to `NetSpeedMeter.exe.old`, puts the new file in its place, starts it and exits. The new version removes the old file.
+5. The new version shows "Updated to Net Speed Meter v1.3".
+
+So **don't rename or remove the release files**, and always publish through the Release workflow, which creates them and their checksums.
 
 ## If something goes wrong
 
 | Message in the Release run | What to do |
 | --- | --- |
-| "Version 1.2.0 has already been released" | Put a higher number in `VERSION`. |
-| "The VERSION file must contain a number like 1.2.0" | Use exactly three numbers with dots, nothing else. |
+| "Version … has already been released" | Choose minor, patch or major instead of current, or raise the number in `VERSION`. |
+| "Run the Release workflow on the main branch" | In *Run workflow*, keep "Use workflow from: main". |
+| "CHANGELOG.md has no '## [x.y.z]' section" | Only a warning: the notes will be short. Next time, write them under *Unreleased* first. |
 | A compile error | Fix the code; the **Build** workflow shows the same error on every commit. |
-| A release has a mistake | Publish a fixed version with a higher number. You can also delete a release (and its tag) under **Releases** and run it again. |
-
-## Releasing several times a day
-
-That's fine: every run makes a new release with its own number. Users are only notified once per new version, never more than once a day.
+| A release has a mistake | Publish a fix as a **patch** release (e.g. v1.3.1). Avoid deleting a release that people may already be updating to. |

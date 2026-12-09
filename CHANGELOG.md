@@ -1,22 +1,29 @@
 # Changelog
 
-All notable changes to Net Speed Meter are listed here.
-The newest version is at the top. Version numbers follow [semantic versioning](https://semver.org): MAJOR.MINOR.PATCH.
+All notable changes to Net Speed Meter are listed here, newest first.
+Versions are shown as **v1.2, v1.3, …** (full numbers 1.2.0, 1.3.0; a small fix after v1.2 is v1.2.1).
 
-<!--
-How to add a release:
-1. Copy the template below to just under this comment.
-2. Put the same number in the VERSION file.
-3. Run the "Release" workflow (see docs/RELEASING.md).
+**How to release:** write your changes under *Unreleased* below (Added / Changed / Fixed),
+commit, then run **Actions › Release › Run workflow**. It picks the next version number
+and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASING.md).
 
-## [1.2.0] - YYYY-MM-DD
+## [Unreleased]
+
 ### Added
-- ...
+- **Automatic updates.** When a new version is out, choose **Update now**: the app downloads it from GitHub, checks it (SHA-256 checksum and version number), installs it and restarts by itself. Your settings are kept. Works for the installed and the portable version.
+- New option **Updates › Install updates automatically**, to install new versions without asking.
+- After an update, a notification says "Updated to Net Speed Meter v1.x". Click it to see what's new.
+- **Updates › What's new in this version** opens the release notes of the version you have.
+- Each release also contains `NetSpeedMeter.exe` on its own, which the portable version's updater uses.
+- Version names: releases are now called v1.2, v1.3, …, and the Release workflow picks the next number for you (minor, patch or major).
+
 ### Changed
-- ...
+- Installing an update keeps your choices for "Start with Windows" and update checks, also when the app updates itself.
+- The update dialog, notifications and menu show short version names (v1.2 instead of v1.2.0).
+
 ### Fixed
-- ...
--->
+- Opacity: a saved value outside the menu's 40–100 % range is reset, so the menu always shows the current choice.
+- Menus follow a switch between Windows dark and light mode without restarting the app.
 
 ## [1.1.1] - 2026-12-09
 ### Added

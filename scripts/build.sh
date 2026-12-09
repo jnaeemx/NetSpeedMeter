@@ -37,6 +37,8 @@ if [[ -n "$REPO" && ! "$REPO" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
     exit 1
 fi
 IFS=. read -r VMAJ VMIN VPAT <<< "$VERSION"
+# What people see: "1.2" for 1.2.0, "1.2.3" otherwise.
+if [[ "$VPAT" == 0 ]]; then DISPLAY_VERSION="$VMAJ.$VMIN"; else DISPLAY_VERSION="$VERSION"; fi
 
 # Pick the compiler: cross tools on Linux, plain names inside MSYS2.
 if command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1; then
@@ -54,6 +56,7 @@ write_version_header() {
 #pragma once
 #define APP_VERSION_STR  "$VERSION"
 #define APP_VERSION_W    L"$VERSION"
+#define APP_VERSION_DISPLAY_W L"$DISPLAY_VERSION"
 #define APP_VERSION_RC   "$VERSION.0"
 #define APP_VER_MAJOR    $VMAJ
 #define APP_VER_MINOR    $VMIN
@@ -64,7 +67,7 @@ EOF
 
 build_exe() {
     write_version_header
-    echo "==> Building NetSpeedMeter.exe $VERSION${REPO:+ (updates from $REPO)}"
+    echo "==> Building NetSpeedMeter.exe v$DISPLAY_VERSION ($VERSION)${REPO:+, updates from $REPO}"
     "$WINDRES" -I"$BUILD" -I"$ROOT/src" --include-dir="$ROOT/assets" --include-dir="$ROOT/src" \
         "$ROOT/src/app.rc" -O coff -o "$BUILD/app.res.o"
     "$CC" -std=c11 -O2 -s -municode -mwindows \
@@ -73,7 +76,7 @@ build_exe() {
         "$ROOT/src/main.c" "$ROOT/src/update.c" "$BUILD/app.res.o" \
         -o "$BUILD/NetSpeedMeter.exe" \
         -static -static-libgcc \
-        -lwinhttp -liphlpapi -lcomctl32 -lshell32 -ladvapi32 -lgdi32 -luser32
+        -lwinhttp -lbcrypt -lversion -liphlpapi -lcomctl32 -lshell32 -ladvapi32 -lgdi32 -luser32
     ls -l "$BUILD/NetSpeedMeter.exe"
 }
 
@@ -90,6 +93,7 @@ build_installer() {
     echo "==> Building installer"
     makensis -V2 -NOCD \
         -DVERSION="$VERSION" \
+        -DDISPLAY_VERSION="$DISPLAY_VERSION" \
         -DSRCEXE="$exe" \
         -DROOT="$ROOT" \
         -DLICENSE_FILE="$BUILD/LICENSE.txt" \
@@ -110,6 +114,8 @@ build_portable() {
     crlf_copy "$ROOT/installer/PORTABLE-README.txt" "$stage/README.txt"
     rm -f "$DIST/NetSpeedMeter-Portable.zip"
     (cd "$stage" && zip -q -X "$DIST/NetSpeedMeter-Portable.zip" NetSpeedMeter.exe LICENSE.txt README.txt)
+    # The app on its own: what the portable version's built-in updater downloads.
+    cp "$exe" "$DIST/NetSpeedMeter.exe"
     echo "==> Portable zip"
     ls -l "$DIST/NetSpeedMeter-Portable.zip"
 }

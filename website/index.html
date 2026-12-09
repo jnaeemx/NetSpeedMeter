@@ -28,7 +28,7 @@
         "applicationCategory": "UtilitiesApplication",
         "applicationSubCategory": "Network monitor",
         "operatingSystem": "Windows 11, Windows 10 (64-bit)",
-        "softwareVersion": "__VERSION__",
+        "softwareVersion": "__VERSION_FULL__",
         "downloadUrl": "__SETUP_URL__",
         "installUrl": "__SITE_URL__/download/",
         "fileSize": "380 KB",
@@ -69,7 +69,9 @@
           { "@type": "Question", "name": "Why does Windows show \"Windows protected your PC\"?",
             "acceptedAnswer": { "@type": "Answer", "text": "Microsoft Defender SmartScreen shows this for new apps it does not recognise yet. It does not mean a problem was found. Click More info, then Run anyway. Every release is built automatically from the public source code on GitHub." } },
           { "@type": "Question", "name": "Does Net Speed Meter collect my data?",
-            "acceptedAnswer": { "@type": "Answer", "text": "No. It reads network counters on your PC and sends nothing anywhere. The only internet request is an optional check for a new version on GitHub, which you can turn off." } },
+            "acceptedAnswer": { "@type": "Answer", "text": "No. It reads network counters on your PC and sends nothing anywhere. It only contacts GitHub to check for and download updates, which you can turn off." } },
+          { "@type": "Question", "name": "How do I update Net Speed Meter?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Right-click the widget, choose Updates, Check for updates now, then Update now. Net Speed Meter downloads the new version, checks it, installs it and restarts by itself, keeping your settings. You can also turn on Install updates automatically." } },
           { "@type": "Question", "name": "How do I uninstall Net Speed Meter?",
             "acceptedAnswer": { "@type": "Answer", "text": "Open Settings, Apps, Installed apps, find Net Speed Meter and choose Uninstall. It removes the app, its settings and its startup entry." } }
         ]
@@ -95,7 +97,7 @@
             </a>
             <a class="btn ghost" href="__ROOT__download/">More download options</a>
           </div>
-          <p class="meta" data-version>Version __VERSION__ · About 380 KB · No admin rights needed · Windows 11 / 10 (64-bit)</p>
+          <p class="meta" data-version>Version v__VERSION__ · About 380 KB · No admin rights needed · Windows 11 / 10 (64-bit)</p>
         </div>
 
         <figure class="demo" aria-label="Illustration of the Net Speed Meter widget on a Windows taskbar">
@@ -184,7 +186,7 @@
           <article class="card"><span class="ico" aria-hidden="true">Σ</span><h3>Session totals</h3><p>Hover the tray icon to see speeds and how much you downloaded and uploaded since it started.</p></article>
           <article class="card"><span class="ico" aria-hidden="true">🎨</span><h3>Your style</h3><p>MB/s or Mbps, three text sizes, one or two rows, dark or light theme, adjustable opacity.</p></article>
           <article class="card"><span class="ico" aria-hidden="true">⚡</span><h3>Light as a feather</h3><p>About 220 KB, written in plain C. Uses almost no CPU or memory and no extra internet data.</p></article>
-          <article class="card"><span class="ico" aria-hidden="true">🔔</span><h3>Update notices</h3><p>Optionally tells you when a new version is out, with a one-click link to download it.</p></article>
+          <article class="card"><span class="ico" aria-hidden="true">🔄</span><h3>Automatic updates</h3><p>Finds new versions by itself. Update with one click, or let it install updates automatically. Every download is checked before it's installed.</p></article>
         </div>
       </div>
     </section>
@@ -236,7 +238,7 @@
     </section>
 
     <section id="whats-new" class="wrap section">
-      <h2>What's new in version __VERSION__</h2>
+      <h2>What's new in v__VERSION__</h2>
       <div class="changelog">
         <!--#include changelog-->
       </div>
@@ -252,7 +254,8 @@
           <details><summary>Does Net Speed Meter work on Windows 10?</summary><p>Yes. It works on 64-bit Windows 11 and Windows 10.</p></details>
           <details><summary>Is Net Speed Meter a speed test?</summary><p>No. A speed test measures the maximum speed of your connection by downloading test data. Net Speed Meter shows how fast data is actually moving right now, using your PC's own network counters, so it uses no extra internet data.</p></details>
           <details><summary>Why does Windows show "Windows protected your PC"?</summary><p>Microsoft Defender SmartScreen shows this for new apps it does not recognise yet. It does not mean a problem was found. Click <b>More info</b>, then <b>Run anyway</b>. Every release is built automatically from the public source code on GitHub.</p></details>
-          <details><summary>Does Net Speed Meter collect my data?</summary><p>No. It reads network counters on your PC and sends nothing anywhere. The only internet request is an optional check for a new version on GitHub, which you can turn off. See the <a href="__ROOT__privacy/">privacy policy</a>.</p></details>
+          <details><summary>Does Net Speed Meter collect my data?</summary><p>No. It reads network counters on your PC and sends nothing anywhere. It only contacts GitHub to check for and download updates, which you can turn off. See the <a href="__ROOT__privacy/">privacy policy</a>.</p></details>
+          <details><summary>How do I update Net Speed Meter?</summary><p>Right-click the widget › <b>Updates › Check for updates now</b>, then choose <b>Update now</b>. Net Speed Meter downloads the new version, checks it, installs it and restarts by itself, keeping your settings. You can also turn on <b>Install updates automatically</b>.</p></details>
           <details><summary>How do I uninstall Net Speed Meter?</summary><p>Open <b>Settings › Apps › Installed apps</b>, find Net Speed Meter and choose <b>Uninstall</b>. It removes the app, its settings and its startup entry.</p></details>
         </div>
       </div>

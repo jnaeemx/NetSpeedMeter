@@ -6,11 +6,11 @@ set -euo pipefail
 VERSION="$1"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-CHANGES="$(awk -v head="## [$VERSION]" '
+CHANGES="$(sed '/<!--/,/-->/d' "$ROOT/CHANGELOG.md" | awk -v head="## [$VERSION]" '
     index($0, head) == 1 { found = 1; next }
     found && /^## \[/    { exit }
     found                { print }
-' "$ROOT/CHANGELOG.md" | sed -e '/./,$!d')"
+' | sed -e '/./,$!d')"
 
 [ -n "$CHANGES" ] || CHANGES="- Improvements and fixes."
 
@@ -25,9 +25,10 @@ $CHANGES
 | --- | --- |
 | **NetSpeedMeter-Setup.exe** | Installer (recommended). Installs for your Windows account only, no administrator rights needed. Uninstall from Settings > Apps. |
 | **NetSpeedMeter-Portable.zip** | No installation: unzip, move \`NetSpeedMeter.exe\` to a permanent folder and run it. |
+| **NetSpeedMeter.exe** | The app on its own. The portable version's built-in updater uses this file. |
 | **SHA256SUMS.txt** | Checksums, to confirm your download is exactly the file built here. |
 
-Already using Net Speed Meter? Just run the new installer. It closes the old version, keeps your settings, and starts the new one.
+**Already using Net Speed Meter?** Right-click it › **Updates › Check for updates now** › **Update now**. It downloads, checks and installs this version by itself and keeps your settings. (Versions before v1.2 open this page instead: just run the new installer.)
 
 EOF
 

@@ -68,4 +68,4 @@ GitHub shows "Your main branch isn't protected" until you add a rule. The rule b
 
 **Or by hand:** Settings › Rules › Rulesets › **New ruleset › New branch ruleset** › Name: `Protect main` › Enforcement status: **Active** › Target branches: **Add target › Include default branch** › leave **Restrict deletions** and **Block force pushes** ticked › **Create**.
 
-**Optional, once other people contribute:** import `.github/rulesets/require-build.json` too. It requires the *Build and test* check to pass before anything is merged into `main`. Repository admins (you) can still push directly. Without admin rights, others (and tools such as Claude) then need to open a pull request.
+**Optional, once other people contribute:** import `.github/rulesets/require-build.json` too. It requires the *Build and test* check to pass before anything is merged into `main`. Repository admins (you) and the Release workflow (GitHub Actions, which commits the new version number) can still push directly. Others, and tools such as Claude, then need to open a pull request.

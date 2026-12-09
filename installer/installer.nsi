@@ -13,6 +13,9 @@ RequestExecutionLevel user
 !ifndef VERSION
   !define VERSION "0.0.0"
 !endif
+!ifndef DISPLAY_VERSION
+  !define DISPLAY_VERSION "${VERSION}"
+!endif
 !ifndef ROOT
   !define ROOT ".."
 !endif
@@ -42,12 +45,13 @@ RequestExecutionLevel user
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
 !include "WinMessages.nsh"
+!include "Sections.nsh"
 
-Name "${APP_NAME}"
+Name "${APP_NAME} v${DISPLAY_VERSION}"
 OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\Programs\NetSpeedMeter"
 InstallDirRegKey HKCU "${SETTINGS_KEY}" "InstallDir"
-BrandingText "${APP_NAME} ${VERSION}"
+BrandingText "${APP_NAME} v${DISPLAY_VERSION}"
 ShowInstDetails show
 ShowUninstDetails show
 
@@ -60,7 +64,7 @@ Var AppWasRunning
 !define MUI_UNICON "${ROOT}/assets/app.ico"
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_SMALLDESC
-!define MUI_WELCOMEPAGE_TEXT "This will install ${APP_NAME} ${VERSION} by ${PUBLISHER} on your computer.$\r$\n$\r$\n${APP_NAME} shows your live download and upload speed in a small widget that stays on top of your screen.$\r$\n$\r$\nNo administrator rights are needed. Click Next to continue."
+!define MUI_WELCOMEPAGE_TEXT "This will install ${APP_NAME} v${DISPLAY_VERSION} by ${PUBLISHER} on your computer.$\r$\n$\r$\n${APP_NAME} shows your live download and upload speed in a small widget that stays on top of your screen.$\r$\n$\r$\nNo administrator rights are needed. Click Next to continue."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "Start ${APP_NAME} now"
 
@@ -158,12 +162,29 @@ SectionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${SecMain}    "The ${APP_NAME} app and a Start menu shortcut."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecStartup} "Show the speed meter every time you sign in to Windows. You can change this later in the app's menu."
   !if "${PROJECT_URL}" != ""
-    !insertmacro MUI_DESCRIPTION_TEXT ${SecUpdates} "Once a day, ask GitHub (api.github.com) if a newer version exists. No personal data is sent. You can turn this off later in the app's menu (Updates)."
+    !insertmacro MUI_DESCRIPTION_TEXT ${SecUpdates} "Once a day, ask GitHub (api.github.com) if a newer version exists, and offer to install it. No personal data is sent. Change this any time in the app's menu (Updates)."
   !endif
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 Function .onInit
   StrCpy $AppWasRunning 0
+  ; Updating an existing installation (including silent updates started by the app):
+  ; keep the user's current choices instead of the defaults.
+  ClearErrors
+  ReadRegDWORD $0 HKCU "${SETTINGS_KEY}" "InstallerSetup"
+  ${If} $0 == 1
+    ClearErrors
+    ReadRegStr $1 HKCU "${RUN_KEY}" "NetSpeedMeter"
+    ${If} ${Errors}
+      !insertmacro UnselectSection ${SecStartup}
+    ${EndIf}
+    !if "${PROJECT_URL}" != ""
+      ReadRegDWORD $2 HKCU "${SETTINGS_KEY}" "AutoUpdate"
+      ${If} $2 != 1
+        !insertmacro UnselectSection ${SecUpdates}
+      ${EndIf}
+    !endif
+  ${EndIf}
 FunctionEnd
 
 ; A silent install (/S) is usually an update: start the app again if it was running.

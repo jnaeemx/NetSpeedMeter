@@ -67,6 +67,8 @@ def main():
     if not re.match(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", repo):
         sys.exit("error: unexpected repository: " + repo)
     version = open(os.path.join(ROOT, "VERSION"), encoding="utf-8").read().strip()
+    major, minor, patch = (version.split(".") + ["0", "0"])[:3]
+    display = "%s.%s" % (major, minor) if patch == "0" else version   # v1.2, v1.2.1
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     download = "https://github.com/%s/releases/latest/download/" % repo
 
@@ -93,7 +95,8 @@ def main():
                 "__ROOT__": "./" if depth == 0 else "../" * depth,
                 "__SITE_URL__": site,
                 "__REPO__": repo,
-                "__VERSION__": version,
+                "__VERSION_FULL__": version,
+                "__VERSION__": display,
                 "__DATE__": today,
                 "__SETUP_URL__": download + "NetSpeedMeter-Setup.exe",
                 "__PORTABLE_URL__": download + "NetSpeedMeter-Portable.zip",

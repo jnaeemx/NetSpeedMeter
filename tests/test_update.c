@@ -48,6 +48,31 @@ int main(void)
     CHECK(!Update_IsSafeTag("v1.0 \"x\""));
     CHECK(!Update_IsSafeTag(""));
 
+    /* versions as people see them */
+    char disp[32];
+    CHECK(Update_DisplayVersion("v1.2.0", disp, sizeof disp) && strcmp(disp, "1.2") == 0);
+    CHECK(Update_DisplayVersion("1.2.3", disp, sizeof disp) && strcmp(disp, "1.2.3") == 0);
+    CHECK(Update_DisplayVersion("v10.0.0", disp, sizeof disp) && strcmp(disp, "10.0") == 0);
+    CHECK(Update_DisplayVersion("2.15", disp, sizeof disp) && strcmp(disp, "2.15") == 0);
+    CHECK(!Update_DisplayVersion("latest", disp, sizeof disp));
+    CHECK(Update_DisplayVersion("1.2.0", disp, 3) && strcmp(disp, "1.") == 0);   /* never overflows */
+
+    /* checksums file (sha256sum format) */
+    const char *sums =
+        "a7d1d931b2b2c01322a8a93cefbbb565eea10d9c8f14294a9bd71f4e1305eec9  NetSpeedMeter-Setup.exe\n"
+        "DC1220B8DCE14ED199FAC33830FD7F14CB63DD071DA0A7906CF6ADDDE20525F8 *NetSpeedMeter.exe\r\n"
+        "7759467047dac2ec371a002e75f6ddd1be695432cafda74205561a778f62e5ff  NetSpeedMeter-Portable.zip";
+    char sum[65];
+    CHECK(Update_FindChecksum(sums, "NetSpeedMeter-Setup.exe", sum) &&
+          strcmp(sum, "a7d1d931b2b2c01322a8a93cefbbb565eea10d9c8f14294a9bd71f4e1305eec9") == 0);
+    CHECK(Update_FindChecksum(sums, "NetSpeedMeter.exe", sum) &&
+          strcmp(sum, "dc1220b8dce14ed199fac33830fd7f14cb63dd071da0a7906cf6addde20525f8") == 0);
+    CHECK(Update_FindChecksum(sums, "NetSpeedMeter-Portable.zip", sum));
+    CHECK(!Update_FindChecksum(sums, "NetSpeedMeter", sum));            /* no partial names */
+    CHECK(!Update_FindChecksum(sums, "Setup.exe", sum));
+    CHECK(!Update_FindChecksum("abc  NetSpeedMeter.exe\n", "NetSpeedMeter.exe", sum));   /* short hash */
+    CHECK(!Update_FindChecksum("", "NetSpeedMeter.exe", sum));
+
     if (failures) {
         printf("%d test(s) failed\n", failures);
         return 1;

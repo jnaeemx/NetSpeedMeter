@@ -44,7 +44,7 @@ Windows 11 has no built-in network speed indicator on the taskbar. Net Speed Met
 - Dark, light or "match Windows" theme, adjustable opacity
 - Choose one network adapter or count them all
 - Starts with Windows (you can turn this off)
-- Tells you when a new version is out (optional)
+- **Updates itself**: one click (or fully automatic), with every download checked (SHA-256 and version) before it is installed
 - Sharp on high-DPI screens, uses almost no CPU or memory, about 220 KB
 - No ads, no tracking, no account
 
@@ -78,7 +78,13 @@ Every release is built automatically from the public source code in this reposit
 
 ## Privacy
 
-Net Speed Meter reads your PC's own network counters. It sends nothing anywhere, except a version check to GitHub when you click **Check for updates** or turn on automatic checks (asked during installation). Details: [PRIVACY.md](PRIVACY.md).
+Net Speed Meter reads your PC's own network counters. It sends nothing anywhere. It only contacts GitHub to check for and download updates, when you ask or have turned that on (asked during installation). Details: [PRIVACY.md](PRIVACY.md).
+
+## Updating
+
+Right-click the widget › **Updates › Check for updates now** › **Update now**. The app downloads the new version from this repository's releases, checks its SHA-256 checksum and version number, installs it and restarts, keeping your settings. Turn on **Updates › Install updates automatically** to skip the question.
+
+Versions are named **v1.2, v1.3, …** (small fixes: v1.2.1). See the [changelog](CHANGELOG.md).
 
 ## Build it yourself
 

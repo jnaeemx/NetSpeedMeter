@@ -6,7 +6,8 @@
  * - Starts with Windows (toggle in the menu)
  * - Settings saved in HKCU\Software\NetSpeedMeter
  *
- * - Optional update check against this project's GitHub releases
+ * - Optional update check and one-click (or automatic) updates from this
+ *   project's GitHub releases, with SHA-256 and version verification
  *
  * Build: see scripts/build.sh (MinGW-w64 on Linux, WSL or MSYS2).
  * Author: Sk Md Jannatul Naeem
@@ -39,7 +40,7 @@
 #include "update.h"
 
 #define APP_NAME     L"Net Speed Meter"
-#define APP_VERSION  APP_VERSION_W
+#define APP_VERSION  APP_VERSION_DISPLAY_W   /* what people see, e.g. "1.2" */
 #define APP_AUTHOR   L"Sk Md Jannatul Naeem"
 #define APP_KEY      L"Software\\NetSpeedMeter"
 #define RUN_KEY      L"Software\\Microsoft\\Windows\\CurrentVersion\\Run"
@@ -54,9 +55,11 @@
 #define WM_TRAYICON  (WM_APP + 1)
 #define WM_APP_SHOW  (WM_APP + 2)
 #define WM_APP_UPDATE (WM_APP + 3)
+#define WM_APP_DOWNLOAD (WM_APP + 4)
 #define TIMER_SAMPLE 1
 #define TIMER_GUARD  2
 #define TIMER_UPDATE 3
+#define TIMER_CLEANUP 4
 #define UPDATE_FIRST_DELAY_MS   (60 * 1000)
 #define UPDATE_INTERVAL_MS      (24 * 60 * 60 * 1000)
 #define TRAY_ID      1
@@ -70,7 +73,7 @@ enum {
     IDM_LAYOUT_2, IDM_LAYOUT_1,
     IDM_THEME_AUTO, IDM_THEME_DARK, IDM_THEME_LIGHT,
     IDM_TASKBAR, IDM_RESETPOS, IDM_RESETTOTALS, IDM_ABOUT, IDM_EXIT,
-    IDM_UPDATE_OPEN, IDM_UPDATE_CHECK, IDM_UPDATE_AUTO, IDM_WEBSITE,
+    IDM_UPDATE_INSTALL, IDM_UPDATE_CHECK, IDM_UPDATE_AUTO, IDM_UPDATE_AUTOINSTALL, IDM_WHATSNEW, IDM_WEBSITE,
     IDM_OPACITY_BASE = 200,           /* 200 + percent/10 */
     IDM_ADAPTER_AUTO = 300,
     IDM_ADAPTER_BASE = 301            /* 301 .. 301+MAX_MENU_IF */
@@ -91,10 +94,12 @@ typedef struct {
     ULONG64 adapter;/* 0 = all adapters, otherwise interface LUID */
     int autoUpdate; /* daily update check; off unless the user or installer turned it on */
     wchar_t notifiedTag[64]; /* last release we showed a notification for */
+    int autoInstall;         /* install updates found by the daily check without asking */
+    wchar_t autoFailedTag[64]; /* release whose automatic install failed (not retried automatically) */
 } Settings;
 
 static BOOL g_installerChoice;   /* set when the installer recorded the user's choices */
-static Settings g_s = { 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 100, 0, 0, L"" };
+static Settings g_s = { 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 100, 0, 0, L"", 0, L"" };
 
 static DWORD RegReadDword(HKEY k, const wchar_t *name, DWORD def)
 {
@@ -150,10 +155,12 @@ static BOOL LoadSettings(void)
     g_s.autoUpdate     = (int)RegReadDword(k, L"AutoUpdate", 0);
     g_installerChoice  = RegReadDword(k, L"InstallerSetup", 0) != 0;
     RegReadString(k, L"UpdateNotified", g_s.notifiedTag, ARRAYSIZE(g_s.notifiedTag));
+    g_s.autoInstall    = (int)RegReadDword(k, L"AutoInstall", 0);
+    RegReadString(k, L"AutoInstallFailed", g_s.autoFailedTag, ARRAYSIZE(g_s.autoFailedTag));
     RegCloseKey(k);
     if (g_s.size < 0 || g_s.size > 2) g_s.size = 1;
     if (g_s.theme < 0 || g_s.theme > 2) g_s.theme = 0;
-    if (g_s.opacity < 30 || g_s.opacity > 100) g_s.opacity = 100;
+    if (g_s.opacity < 40 || g_s.opacity > 100) g_s.opacity = 100;   /* the menu offers 40-100 % */
     return initialized;
 }
 
@@ -179,6 +186,9 @@ static void SaveSettings(void)
     RegWriteDword(k, L"AutoUpdate", (DWORD)g_s.autoUpdate);
     RegSetValueExW(k, L"UpdateNotified", 0, REG_SZ, (const BYTE *)g_s.notifiedTag,
                    (DWORD)((wcslen(g_s.notifiedTag) + 1) * sizeof(wchar_t)));
+    RegWriteDword(k, L"AutoInstall", (DWORD)g_s.autoInstall);
+    RegSetValueExW(k, L"AutoInstallFailed", 0, REG_SZ, (const BYTE *)g_s.autoFailedTag,
+                   (DWORD)((wcslen(g_s.autoFailedTag) + 1) * sizeof(wchar_t)));
     RegCloseKey(k);
 }
 
@@ -376,8 +386,11 @@ static HICON           g_iconSmall, g_iconLarge;
 static NOTIFYICONDATAW g_nid;
 static BOOL            g_trayAdded;
 static BOOL            g_firstRun;
-static BOOL            g_balloonIsUpdate;   /* clicking the current balloon opens the release page */
+enum { BALLOON_INFO, BALLOON_AVAILABLE, BALLOON_UPDATED, BALLOON_FAILED };
+static int             g_balloonKind;        /* what clicking the current tray notification does */
 static BOOL            g_manualCheckPending; /* the user asked; show the result even if an automatic check answers */
+static BOOL            g_updateManual;       /* the running download was started by the user */
+static char            g_updatedFrom[32];    /* set after an update, for the "Updated" notice */
 static UINT            g_msgTaskbarCreated;
 static BOOL            g_systemLight;
 static ULONG64         g_menuLuids[MAX_MENU_IF];
@@ -739,33 +752,25 @@ static void TrayUpdate(void)
     Shell_NotifyIconW(NIM_MODIFY, &g_nid);
 }
 
-static void TrayWelcome(void)
+static void ShowBalloon(int kind, const wchar_t *title, const wchar_t *text)
 {
     if (!g_trayAdded) return;
     g_nid.uFlags = NIF_INFO;
-    lstrcpynW(g_nid.szInfoTitle, L"Net Speed Meter is running", ARRAYSIZE(g_nid.szInfoTitle));
-    lstrcpynW(g_nid.szInfo, StartupEnabled()
-                  ? L"Drag the widget anywhere. Right-click it, or this tray icon, for options. "
-                    L"It starts with Windows automatically (you can turn that off in the menu)."
-                  : L"Drag the widget anywhere. Right-click it, or this tray icon, for options.",
-              ARRAYSIZE(g_nid.szInfo));
+    lstrcpynW(g_nid.szInfoTitle, title, ARRAYSIZE(g_nid.szInfoTitle));
+    lstrcpynW(g_nid.szInfo, text, ARRAYSIZE(g_nid.szInfo));
     g_nid.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
     g_nid.hBalloonIcon = g_iconLarge;
-    g_balloonIsUpdate = FALSE;
+    g_balloonKind = kind;
     Shell_NotifyIconW(NIM_MODIFY, &g_nid);
 }
 
-static void TrayUpdateBalloon(void)
+static void TrayWelcome(void)
 {
-    if (!g_trayAdded) return;
-    g_nid.uFlags = NIF_INFO;
-    fmtw(g_nid.szInfoTitle, ARRAYSIZE(g_nid.szInfoTitle), L"Net Speed Meter %ls is available", Update_LatestTag());
-    fmtw(g_nid.szInfo, ARRAYSIZE(g_nid.szInfo),
-         L"You have version %ls. Click here to open the download page.", APP_VERSION);
-    g_nid.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
-    g_nid.hBalloonIcon = g_iconLarge;
-    g_balloonIsUpdate = TRUE;
-    Shell_NotifyIconW(NIM_MODIFY, &g_nid);
+    ShowBalloon(BALLOON_INFO, L"Net Speed Meter is running",
+                StartupEnabled()
+                    ? L"Drag the widget anywhere. Right-click it, or this tray icon, for options. "
+                      L"It starts with Windows automatically (you can turn that off in the menu)."
+                    : L"Drag the widget anywhere. Right-click it, or this tray icon, for options.");
 }
 
 /* ------------------------------------------------------------------------- */
@@ -823,11 +828,179 @@ static void ShowAbout(HWND hwnd)
         L"\x2022  Right-click the widget or the tray icon for options.\n"
         L"\x2022  Left-click the tray icon to show or hide the widget.\n"
         L"\x2022  Hover over the tray icon to see totals for this session.\n\n"
-        L"Privacy: speeds are read from this PC's own network counters. The app sends "
-        L"nothing anywhere, except a version check to GitHub when you ask for one or "
-        L"turn on automatic update checks.\n\n"
+        L"Privacy: speeds are read from this PC's own network counters. The app contacts "
+        L"GitHub only to check for and download updates, when you ask or have turned on "
+        L"automatic update checks.\n\n"
         L"Copyright \x00A9 2026 " APP_AUTHOR L". Free and open source (MIT License).";
     MessageBoxIndirectW(&p);
+}
+
+/* The installer records where it installed the app; any other location is a portable copy. */
+static BOOL IsInstalledCopy(void)
+{
+    wchar_t exe[MAX_PATH], dir[MAX_PATH] = L"";
+    HKEY k;
+    DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);
+    if (n == 0 || n >= MAX_PATH) return FALSE;
+    wchar_t *slash = wcsrchr(exe, L'\\');
+    if (!slash) return FALSE;
+    *slash = 0;
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, APP_KEY, 0, KEY_QUERY_VALUE, &k) != ERROR_SUCCESS) return FALSE;
+    RegReadString(k, L"InstallDir", dir, MAX_PATH);
+    RegCloseKey(k);
+    size_t len = wcslen(dir);
+    while (len > 0 && dir[len - 1] == L'\\') dir[--len] = 0;
+    return dir[0] && lstrcmpiW(dir, exe) == 0;
+}
+
+static void ExePathWithSuffix(wchar_t *out, size_t n, const wchar_t *suffix)
+{
+    wchar_t exe[MAX_PATH];
+    GetModuleFileNameW(NULL, exe, MAX_PATH);
+    fmtw(out, n, L"%ls%ls", exe, suffix);
+}
+
+static void RecordUpdateFrom(void)
+{
+    HKEY k;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, APP_KEY, 0, NULL, 0, KEY_SET_VALUE, NULL, &k, NULL) == ERROR_SUCCESS) {
+        const wchar_t *v = APP_VERSION_W;
+        RegSetValueExW(k, L"UpdatedFrom", 0, REG_SZ, (const BYTE *)v, (DWORD)((wcslen(v) + 1) * sizeof(wchar_t)));
+        RegCloseKey(k);
+    }
+}
+
+/* Asks "Update now / What's new / Later". Returns 1, 2 or 0. */
+static int AskUpdate(HWND hwnd)
+{
+    typedef HRESULT (WINAPI *TaskDialogIndirect_t)(const TASKDIALOGCONFIG *, int *, int *, BOOL *);
+    wchar_t title[128], text[400];
+    fmtw(title, ARRAYSIZE(title), L"Net Speed Meter %ls is available", Update_LatestDisplay());
+    fmtw(text, ARRAYSIZE(text),
+         L"You have version %ls. The update downloads from GitHub, is checked for integrity, "
+         L"and installs in a few seconds. Your settings are kept.", APP_VERSION);
+
+    HMODULE cc = GetModuleHandleW(L"comctl32.dll");
+    TaskDialogIndirect_t td = cc ? (TaskDialogIndirect_t)(void *)GetProcAddress(cc, "TaskDialogIndirect") : NULL;
+    if (td) {
+        TASKDIALOG_BUTTON buttons[] = {
+            { 100, L"Update now" }, { 101, L"What's new" }, { 102, L"Later" }
+        };
+        TASKDIALOGCONFIG c;
+        int pressed = 0;
+        ZeroMemory(&c, sizeof(c));
+        c.cbSize = sizeof(c);
+        c.hwndParent = hwnd;
+        c.hInstance = g_inst;
+        c.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION;
+        c.pszWindowTitle = APP_NAME;
+        c.pszMainIcon = MAKEINTRESOURCEW(IDI_APP);
+        c.pszMainInstruction = title;
+        c.pszContent = text;
+        c.cButtons = ARRAYSIZE(buttons);
+        c.pButtons = buttons;
+        c.nDefaultButton = 100;
+        if (SUCCEEDED(td(&c, &pressed, NULL, NULL)))
+            return pressed == 100 ? 1 : pressed == 101 ? 2 : 0;
+    }
+    wchar_t msg[600];
+    fmtw(msg, ARRAYSIZE(msg), L"%ls.\n\n%ls\n\nUpdate now?", title, text);
+    return MessageBoxW(hwnd, msg, APP_NAME, MB_YESNO | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND) == IDYES ? 1 : 0;
+}
+
+static void StartUpdate(HWND hwnd, BOOL manual)
+{
+    (void)hwnd;
+    wchar_t dest[MAX_PATH] = L"";
+    BOOL portable = !IsInstalledCopy();
+    if (!Update_HasNewer() || Update_IsDownloading()) return;
+    if (portable) ExePathWithSuffix(dest, ARRAYSIZE(dest), L".new");
+    g_updateManual = manual;
+    if (!Update_DownloadAsync(portable, dest)) {
+        if (manual) Update_OpenReleasePage();
+        return;
+    }
+    {
+        wchar_t title[128];
+        fmtw(title, ARRAYSIZE(title), L"Updating Net Speed Meter to %ls", Update_LatestDisplay());
+        ShowBalloon(BALLOON_INFO, title, L"The update is downloading. Net Speed Meter restarts by itself in a moment.");
+    }
+}
+
+static void OfferUpdate(HWND hwnd)
+{
+    switch (AskUpdate(hwnd)) {
+    case 1: StartUpdate(hwnd, TRUE); break;
+    case 2: Update_OpenReleasePage(); break;
+    default: break;
+    }
+}
+
+/* Portable copy: put the verified NetSpeedMeter.exe.new in place of the running exe and restart. */
+static BOOL SwapPortableExe(void)
+{
+    wchar_t exe[MAX_PATH], old[MAX_PATH + 8], fresh[MAX_PATH + 8], cmd[MAX_PATH + 32];
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    GetModuleFileNameW(NULL, exe, MAX_PATH);
+    ExePathWithSuffix(old, ARRAYSIZE(old), L".old");
+    ExePathWithSuffix(fresh, ARRAYSIZE(fresh), L".new");
+
+    DeleteFileW(old);
+    if (!MoveFileExW(exe, old, MOVEFILE_REPLACE_EXISTING)) return FALSE;      /* a running exe can be renamed */
+    if (!MoveFileExW(fresh, exe, MOVEFILE_REPLACE_EXISTING)) {
+        MoveFileExW(old, exe, MOVEFILE_REPLACE_EXISTING);
+        return FALSE;
+    }
+    RecordUpdateFrom();
+    fmtw(cmd, ARRAYSIZE(cmd), L"\"%ls\" --after-update", exe);
+    ZeroMemory(&si, sizeof(si));
+    si.cb = sizeof(si);
+    if (!CreateProcessW(exe, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+        MoveFileExW(exe, fresh, MOVEFILE_REPLACE_EXISTING);                     /* roll back */
+        MoveFileExW(old, exe, MOVEFILE_REPLACE_EXISTING);
+        return FALSE;
+    }
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return TRUE;
+}
+
+static void OnDownloadResult(HWND hwnd, WPARAM result, BOOL portable)
+{
+    if (result == UPDATE_READY) {
+        if (portable) {
+            if (SwapPortableExe()) { DestroyWindow(hwnd); return; }   /* the new copy takes over */
+            result = UPDATE_FAIL_WRITE;
+        } else {
+            RecordUpdateFrom();
+            /* The installer closes this copy, installs, and starts the new version (silent mode). */
+            if ((INT_PTR)ShellExecuteW(NULL, L"open", Update_DownloadedFile(), L"/S", NULL, SW_SHOWNORMAL) > 32)
+                return;
+            result = UPDATE_FAIL_WRITE;
+        }
+    }
+
+    /* failed */
+    if (portable) {
+        wchar_t fresh[MAX_PATH + 8];
+        ExePathWithSuffix(fresh, ARRAYSIZE(fresh), L".new");
+        DeleteFileW(fresh);
+    }
+    const wchar_t *why =
+        result == UPDATE_FAIL_VERIFY ? L"The downloaded file did not pass the integrity check, so it was not installed." :
+        result == UPDATE_FAIL_WRITE  ? L"The update could not be saved or started on this PC." :
+                                       L"The update could not be downloaded. Please check your internet connection.";
+    if (g_updateManual) {
+        wchar_t msg[500];
+        fmtw(msg, ARRAYSIZE(msg), L"%ls\n\nOpen the download page to get version %ls yourself?", why, Update_LatestDisplay());
+        if (MessageBoxW(hwnd, msg, APP_NAME, MB_YESNO | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND) == IDYES)
+            Update_OpenReleasePage();
+    } else {
+        lstrcpynW(g_s.autoFailedTag, Update_LatestTag(), ARRAYSIZE(g_s.autoFailedTag));  /* don't retry automatically */
+        SaveSettings();
+        ShowBalloon(BALLOON_FAILED, L"Net Speed Meter couldn't update itself", why);
+    }
 }
 
 static void OnUpdateResult(HWND hwnd, WPARAM result, BOOL manual)
@@ -835,15 +1008,16 @@ static void OnUpdateResult(HWND hwnd, WPARAM result, BOOL manual)
     wchar_t text[300];
     if (result == UPDATE_NEWER) {
         if (manual) {
-            fmtw(text, ARRAYSIZE(text),
-                 L"Net Speed Meter %ls is available. You have version %ls.\n\nOpen the download page now?",
-                 Update_LatestTag(), APP_VERSION);
-            if (MessageBoxW(hwnd, text, APP_NAME, MB_YESNO | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND) == IDYES)
-                Update_OpenReleasePage();
+            OfferUpdate(hwnd);
+        } else if (g_s.autoInstall && wcscmp(g_s.autoFailedTag, Update_LatestTag()) != 0) {
+            StartUpdate(hwnd, FALSE);
         } else if (wcscmp(g_s.notifiedTag, Update_LatestTag()) != 0) {
+            wchar_t title[128], body[200];
             lstrcpynW(g_s.notifiedTag, Update_LatestTag(), ARRAYSIZE(g_s.notifiedTag));
             SaveSettings();
-            TrayUpdateBalloon();      /* tell once per new version */
+            fmtw(title, ARRAYSIZE(title), L"Net Speed Meter %ls is available", Update_LatestDisplay());
+            fmtw(body, ARRAYSIZE(body), L"You have version %ls. Click here to update.", APP_VERSION);
+            ShowBalloon(BALLOON_AVAILABLE, title, body);          /* tell once per new version */
         }
     } else if (manual) {
         if (result == UPDATE_NONE)
@@ -853,6 +1027,35 @@ static void OnUpdateResult(HWND hwnd, WPARAM result, BOOL manual)
         MessageBoxW(hwnd, text, APP_NAME, MB_OK | (result == UPDATE_NONE ? MB_ICONINFORMATION : MB_ICONWARNING) |
                     MB_TOPMOST | MB_SETFOREGROUND);
     }
+}
+
+/* After an update: say so once, and remove leftovers of a portable update. */
+static void AfterStartup(void)
+{
+    HKEY k;
+    wchar_t from[32] = L"";
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, APP_KEY, 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &k) == ERROR_SUCCESS) {
+        RegReadString(k, L"UpdatedFrom", from, ARRAYSIZE(from));
+        RegDeleteValueW(k, L"UpdatedFrom");
+        RegCloseKey(k);
+    }
+    if (from[0]) {
+        WideCharToMultiByte(CP_UTF8, 0, from, -1, g_updatedFrom, sizeof(g_updatedFrom), NULL, NULL);
+        if (Update_CompareVersions(APP_VERSION_STR, g_updatedFrom) > 0) {
+            wchar_t title[128];
+            fmtw(title, ARRAYSIZE(title), L"Updated to Net Speed Meter %ls", APP_VERSION);
+            ShowBalloon(BALLOON_UPDATED, title, L"Click here to see what's new.");
+        }
+    }
+}
+
+static void CleanupOldFiles(void)
+{
+    wchar_t path[MAX_PATH + 8];
+    ExePathWithSuffix(path, ARRAYSIZE(path), L".old");
+    DeleteFileW(path);
+    ExePathWithSuffix(path, ARRAYSIZE(path), L".new");
+    DeleteFileW(path);
 }
 
 static void ScheduleUpdateCheck(HWND hwnd, UINT delayMs)
@@ -886,7 +1089,7 @@ static void OnCommand(HWND hwnd, UINT cmd)
     case IDM_RESETPOS:   g_s.showWidget = 1; ResetPosition(hwnd); GuardTick(hwnd); break;
     case IDM_RESETTOTALS: g_totalDown = g_totalUp = 0; TrayUpdate(); break;
     case IDM_ABOUT:      ShowAbout(hwnd); break;
-    case IDM_UPDATE_OPEN: Update_OpenReleasePage(); break;
+    case IDM_UPDATE_INSTALL: StartUpdate(hwnd, TRUE); break;
     case IDM_UPDATE_CHECK:
         g_manualCheckPending = TRUE;   /* if a check is already running, its result is shown */
         Update_CheckAsync(TRUE);
@@ -895,10 +1098,19 @@ static void OnCommand(HWND hwnd, UINT cmd)
         g_s.autoUpdate = !g_s.autoUpdate;
         ScheduleUpdateCheck(hwnd, 5000);
         break;
+    case IDM_UPDATE_AUTOINSTALL:
+        g_s.autoInstall = !g_s.autoInstall;
+        g_s.autoFailedTag[0] = 0;
+        if (g_s.autoInstall && !g_s.autoUpdate) {      /* installing automatically needs the daily check */
+            g_s.autoUpdate = 1;
+            ScheduleUpdateCheck(hwnd, 5000);
+        }
+        break;
+    case IDM_WHATSNEW:   Update_OpenReleaseNotes(APP_VERSION_STR); break;
     case IDM_WEBSITE:    Update_OpenProjectPage(); break;
     case IDM_EXIT:       DestroyWindow(hwnd); return;
     default:
-        if (cmd >= IDM_OPACITY_BASE + 3 && cmd <= IDM_OPACITY_BASE + 10) {
+        if (cmd >= IDM_OPACITY_BASE + 4 && cmd <= IDM_OPACITY_BASE + 10) {
             g_s.opacity = (int)(cmd - IDM_OPACITY_BASE) * 10;
             SetLayeredWindowAttributes(hwnd, 0, (BYTE)(g_s.opacity * 255 / 100), LWA_ALPHA);
         } else if (cmd == IDM_ADAPTER_AUTO) {
@@ -917,10 +1129,13 @@ static void ShowMenu(HWND hwnd)
     GetCursorPos(&pt);
 
     HMENU m = CreatePopupMenu();
-    if (Update_HasNewer()) {
+    if (Update_IsDownloading()) {
+        AppendMenuW(m, MF_STRING | MF_GRAYED, 0, L"\x2B06  Downloading update\x2026");
+        AppendMenuW(m, MF_SEPARATOR, 0, NULL);
+    } else if (Update_HasNewer()) {
         wchar_t label[96];
-        fmtw(label, ARRAYSIZE(label), L"\x2B06  Update available: %ls \x2014 download\x2026", Update_LatestTag());
-        AppendMenuW(m, MF_STRING, IDM_UPDATE_OPEN, label);
+        fmtw(label, ARRAYSIZE(label), L"\x2B06  Update to version %ls now", Update_LatestDisplay());
+        AppendMenuW(m, MF_STRING, IDM_UPDATE_INSTALL, label);
         AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     }
     AddCheck(m, IDM_SHOW, L"Show widget", g_s.showWidget);
@@ -974,9 +1189,13 @@ static void ShowMenu(HWND hwnd)
     AddCheck(m, IDM_STARTUP, L"Start with Windows", StartupEnabled());
     if (Update_IsConfigured()) {
         HMENU mh = CreatePopupMenu();
+        wchar_t whatsNew[64];
         AppendMenuW(mh, MF_STRING, IDM_UPDATE_CHECK, L"Check for updates now");
         AddCheck(mh, IDM_UPDATE_AUTO, L"Check automatically (once a day)", g_s.autoUpdate);
+        AddCheck(mh, IDM_UPDATE_AUTOINSTALL, L"Install updates automatically", g_s.autoInstall);
         AppendMenuW(mh, MF_SEPARATOR, 0, NULL);
+        fmtw(whatsNew, ARRAYSIZE(whatsNew), L"What's new in version %ls", APP_VERSION);
+        AppendMenuW(mh, MF_STRING, IDM_WHATSNEW, whatsNew);
         AppendMenuW(mh, MF_STRING, IDM_WEBSITE, L"Project website (source code)");
         AppendMenuW(m, MF_POPUP, (UINT_PTR)mh, L"Updates");
     }
@@ -1036,6 +1255,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         } else if (wp == TIMER_UPDATE) {
             Update_CheckAsync(FALSE);
             ScheduleUpdateCheck(hwnd, UPDATE_INTERVAL_MS);
+        } else if (wp == TIMER_CLEANUP) {
+            KillTimer(hwnd, TIMER_CLEANUP);
+            CleanupOldFiles();                 /* second try, once the previous copy has fully exited */
         }
         return 0;
 
@@ -1102,6 +1324,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_SETTINGCHANGE:
         if (lp && !wcscmp((const wchar_t *)lp, L"ImmersiveColorSet")) {
             g_systemLight = ReadSystemLight();
+            EnableDarkMenus();                 /* menus follow the new dark/light setting */
             InvalidateRect(hwnd, NULL, FALSE);
         } else if (wp == SPI_SETWORKAREA) {
             EnsureOnScreen(hwnd);
@@ -1121,9 +1344,15 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             ShowMenu(hwnd);
             break;
         case NIN_BALLOONUSERCLICK:
-            if (g_balloonIsUpdate) Update_OpenReleasePage();
+            if (g_balloonKind == BALLOON_AVAILABLE) OfferUpdate(hwnd);
+            else if (g_balloonKind == BALLOON_FAILED) Update_OpenReleasePage();
+            else if (g_balloonKind == BALLOON_UPDATED) Update_OpenReleaseNotes(APP_VERSION_STR);
             break;
         }
+        return 0;
+
+    case WM_APP_DOWNLOAD:
+        OnDownloadResult(hwnd, wp, lp != 0);
         return 0;
 
     case WM_APP_UPDATE: {
@@ -1185,14 +1414,21 @@ static HICON LoadAppIcon(int metric)
 
 int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR cmdLine, int nShow)
 {
-    (void)hPrev; (void)cmdLine; (void)nShow;
+    (void)hPrev; (void)nShow;
     g_inst = hInst;
+    BOOL afterUpdate = cmdLine && wcsstr(cmdLine, L"--after-update") != NULL;
 
     HANDLE mutex = CreateMutexW(NULL, TRUE, MUTEX_NAME);
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
-        HWND other = FindWindowW(WND_CLASS, NULL);
-        if (other) PostMessageW(other, WM_APP_SHOW, 0, 0);
-        return 0;
+        if (afterUpdate && mutex) {
+            /* started by the previous version during an update: wait until it has closed */
+            DWORD w = WaitForSingleObject(mutex, 20000);
+            if (w != WAIT_OBJECT_0 && w != WAIT_ABANDONED) return 0;
+        } else {
+            HWND other = FindWindowW(WND_CLASS, NULL);
+            if (other) PostMessageW(other, WM_APP_SHOW, 0, 0);
+            return 0;
+        }
     }
 
     INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_STANDARD_CLASSES };
@@ -1238,14 +1474,17 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR cmdLine, int nShow)
     ApplyRegion(g_hwnd);
     SetLayeredWindowAttributes(g_hwnd, 0, (BYTE)(g_s.opacity * 255 / 100), LWA_ALPHA);
 
-    Update_Init(g_hwnd, WM_APP_UPDATE);
+    Update_Init(g_hwnd, WM_APP_UPDATE, WM_APP_DOWNLOAD);
     ScheduleUpdateCheck(g_hwnd, UPDATE_FIRST_DELAY_MS);
+    CleanupOldFiles();
+    SetTimer(g_hwnd, TIMER_CLEANUP, 10000, NULL);
 
     Sample();                              /* baseline for the first reading */
     TrayAdd(g_hwnd);
     if (g_s.showWidget) ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
     SavePosition(g_hwnd);
     if (g_firstRun) TrayWelcome();
+    AfterStartup();
 
     MSG m;
     while (GetMessageW(&m, NULL, 0, 0) > 0) {
