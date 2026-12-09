@@ -9,6 +9,8 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-09
+
 ### Added
 - **Automatic updates.** When a new version is out, choose **Update now**: the app downloads it from GitHub, checks it (SHA-256 checksum and version number), installs it and restarts by itself. Your settings are kept. Works for the installed and the portable version.
 - New option **Updates › Install updates automatically**, to install new versions without asking.
