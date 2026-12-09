@@ -41,12 +41,17 @@
 <body>
   <!--#include header-->
 
-  <main id="main" class="wrap page wide">
-    <nav class="crumbs" aria-label="Breadcrumb"><a href="__ROOT__">Home</a> › Blog</nav>
-    <h1>Blog</h1>
-    <p class="lead-dark">Practical guides to understand your internet speed on Windows 11 and 10, find what's slowing it down, and save data. Every step is written for Windows' own settings, no extra software needed.</p>
-
-    __BLOG_LIST__
+  <main id="main" class="post">
+    <header class="post-hero">
+      <div class="wrap">
+        <nav class="crumbs" aria-label="Breadcrumb"><a href="__ROOT__">Home</a> › Blog</nav>
+        <h1>Blog</h1>
+        <p class="post-lead">Practical guides to understand your internet speed on Windows 11 and 10, find what's slowing it down, and save data. Every step uses Windows' own settings, no extra software needed.</p>
+      </div>
+    </header>
+    <div class="wrap blog-list">
+      __BLOG_LIST__
+    </div>
   </main>
 
   <!--#include footer-->

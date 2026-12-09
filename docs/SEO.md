@@ -15,7 +15,7 @@ The website builds its sitemap by itself every time it updates, so you never edi
 
 | File | Address | For |
 | --- | --- | --- |
-| XML sitemap | <https://jnaeemx.github.io/NetSpeedMeter/sitemap.xml> | Search engines. Lists every page with the date it last changed (from git) and its pictures. Opens as a readable table in a browser. |
+| XML sitemap | <https://jnaeemx.github.io/NetSpeedMeter/sitemap.xml> | Search engines. Lists every page with the date it last changed (from git) and its pictures. Plain XML, meant for search engines; people use the site map page. |
 | Site map page | <https://jnaeemx.github.io/NetSpeedMeter/sitemap/> | People. Every page, download and project link in one list; linked from every page's footer. |
 | robots.txt | <https://jnaeemx.github.io/NetSpeedMeter/robots.txt> | Points crawlers to the sitemap. |
 
@@ -31,9 +31,9 @@ New pages and blog posts are added to the sitemap automatically.
 Posts live in `website/blog/<address>/index.html` (for example `website/blog/mbps-vs-mb-per-second/`). To add one:
 
 1. Copy an existing post's folder and rename it to the new address (short, lowercase, words joined by `-`).
-2. Change the title, description, `og:` and `twitter:` lines, the `canonical` address, `article:published_time` (the publishing date) and the text. Keep `__PAGE_UPDATED__` and `__PAGE_UPDATED_NOTE__` as they are: the build fills in when the post last changed.
+2. Change the title, description, `og:` and `twitter:` lines, the `canonical` address, `article:published_time` (the publishing date) and the text. Each part of the post goes in its own box, `<section class="post-box">` starting with an `<h2 id="...">`, and gets a matching line in the "On this page" list; numbered steps use `<ol class="steps">`, tips use `<aside class="tip">`. Keep `__PAGE_UPDATED__` and `__PAGE_UPDATED_NOTE__` as they are: the build fills in when the post last changed.
 3. Add a line for its cover picture to `POSTS` in `assets/make_blog_images.py`, run `python3 assets/make_blog_images.py`, and point the post's `og:image` and `twitter:image` to `blog/covers/<name>.jpg`.
-4. Commit. The blog page, the "From the blog" section on the home page, `sitemap.xml`, the site map page and `llms.txt` list the new post by themselves.
+4. Commit. The blog page, the "From the blog" section on the home page, the "Keep reading" box at the end of other posts, `sitemap.xml`, the site map page and `llms.txt` list the new post by themselves.
 
 Good topics answer a question people type into search engines or AI chats, with steps they can follow in Windows' own settings. Check every setting path on a current Windows 11 PC before publishing.
 

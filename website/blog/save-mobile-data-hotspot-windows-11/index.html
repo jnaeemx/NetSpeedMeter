@@ -53,105 +53,123 @@
 <body>
   <!--#include header-->
 
-  <main id="main" class="wrap page article">
-    <nav class="crumbs" aria-label="Breadcrumb"><a href="__ROOT__">Home</a> › <a href="__ROOT__blog/">Blog</a> › Save mobile data on a hotspot</nav>
-    <h1>How to save mobile data on Windows 11 when you use a phone hotspot</h1>
-    <p class="byline">By <a href="https://github.com/jnaeemx" rel="author">Sk Md Jannatul Naeem</a>. Published <time datetime="2026-12-10">December 10, 2026</time>.__PAGE_UPDATED_NOTE__ 7-minute read.</p>
+  <main id="main" class="post">
+    <header class="post-hero">
+      <div class="wrap">
+        <nav class="crumbs" aria-label="Breadcrumb"><a href="__ROOT__">Home</a> › <a href="__ROOT__blog/">Blog</a> › Save mobile data on a hotspot</nav>
+        <h1>How to save mobile data on Windows 11 when you use a phone hotspot</h1>
+        <p class="post-lead">You connect your laptop to your phone's hotspot to send one email, and an hour later your data pack is half gone. The reason: Windows treats every Wi-Fi network as unlimited unless you tell it otherwise, including your phone. Updates, cloud sync and app stores then download as if you were on home broadband. Six steps fix that, and the last one shows you exactly how much you're using.</p>
+        <p class="post-byline">By <a href="https://github.com/jnaeemx" rel="author">Sk Md Jannatul Naeem</a>. Published <time datetime="2026-12-10">December 10, 2026</time>.__PAGE_UPDATED_NOTE__ 7-minute read.</p>
+      </div>
+    </header>
 
-    <p class="lead-dark">You connect your laptop to your phone's hotspot to send one email, and an hour later your data pack is half gone. The reason: Windows treats every Wi-Fi network as unlimited unless you tell it otherwise, including your phone. Updates, cloud sync and app stores then download as if you were on home broadband. Six steps fix that, and the last one shows you exactly how much you're using.</p>
+    <div class="wrap post-layout">
+      <aside class="post-side" aria-label="Contents and download">
+        <details class="post-toc" open>
+          <summary>On this page</summary>
+          <ol>
+            <li><a href="#metered">Mark the hotspot as a metered connection</a></li>
+            <li><a href="#limit">Set a data limit</a></li>
+            <li><a href="#updates">Keep Windows updates in check</a></li>
+            <li><a href="#apps">Pause cloud sync, app stores and launchers</a></li>
+            <li><a href="#browser">Go easy on video</a></li>
+            <li><a href="#measure">Measure what you really use</a></li>
+            <li><a href="#checklist">Checklist</a></li>
+          </ol>
+        </details>
+        <div class="side-get">
+          <img src="__ROOT__logo.svg" width="40" height="40" alt="">
+          <p><b>Net Speed Meter</b><br>Live speed on your taskbar. Free.</p>
+          <a class="btn primary small" href="__SETUP_URL__" data-download="setup">Download free</a>
+        </div>
+      </aside>
 
-    <nav class="toc" aria-label="On this page">
-      <b>On this page</b>
-      <ol>
-        <li><a href="#metered">Mark the hotspot as a metered connection</a></li>
-        <li><a href="#limit">Set a data limit</a></li>
-        <li><a href="#updates">Keep Windows updates in check</a></li>
-        <li><a href="#apps">Pause cloud sync, app stores and launchers</a></li>
-        <li><a href="#browser">Go easy on video</a></li>
-        <li><a href="#measure">Measure what you really use</a></li>
-        <li><a href="#checklist">Checklist</a></li>
-      </ol>
-    </nav>
+      <div class="post-body">
+        <section class="post-box" aria-labelledby="metered">
+          <h2 id="metered"><span class="sec-num">1</span><span class="sr-only">. </span>Mark the hotspot as a metered connection</h2>
+          <p>This is the most important step. A <b>metered connection</b> tells Windows and well-behaved apps that data costs money, so they hold back. Windows sets Wi-Fi networks to <i>not</i> metered by default, so your phone's hotspot needs this once:</p>
+          <ol class="steps">
+            <li>Connect to your phone's hotspot.</li>
+            <li>Open <b>Settings › Network &amp; internet › Wi-Fi</b> and choose your hotspot's <b>properties</b>.</li>
+            <li>Turn on <b>Metered connection</b>.</li>
+          </ol>
+          <p>Windows remembers the setting for that network, so it applies every time you connect to the same hotspot. What changes:</p>
+          <ul>
+            <li>Some Windows updates are no longer downloaded and installed automatically.</li>
+            <li>OneDrive pauses syncing automatically (unless you've changed that in its settings).</li>
+            <li>Apps that respect the setting use less data in the background.</li>
+          </ul>
+          <p>If your laptop has a SIM card and connects to mobile data directly, Windows already treats that connection as metered.</p>
+        </section>
+        <section class="post-box" aria-labelledby="limit">
+          <h2 id="limit"><span class="sec-num">2</span><span class="sr-only">. </span>Set a data limit</h2>
+          <p>Windows can count your data and warn you as you approach your pack's limit:</p>
+          <ol class="steps">
+            <li>Open <b>Settings › Network &amp; internet › Advanced network settings › Data usage</b>.</li>
+            <li>At the top, choose your hotspot network.</li>
+            <li>Select <b>Enter limit</b>. Choose <b>Monthly</b> or <b>One time</b> (handy for a 7-day or 30-day pack), enter the amount in MB or GB and when it resets, then <b>Save</b>.</li>
+          </ol>
+          <p>The same page shows how much each app has used on that network. A network with a data limit also stays marked as metered.</p>
+        </section>
+        <section class="post-box" aria-labelledby="updates">
+          <h2 id="updates"><span class="sec-num">3</span><span class="sr-only">. </span>Keep Windows updates in check</h2>
+          <ul>
+            <li>In <b>Settings › Windows Update › Advanced options</b>, make sure <b>Download updates over metered connections</b> is <b>off</b>. Updates then wait until you're back on unmetered Wi-Fi.</li>
+            <li>Going to be on the hotspot for days? On the <b>Windows Update</b> page, choose <b>Pause updates</b> for a week and catch up later.</li>
+            <li>In <b>Settings › Windows Update › Advanced options › Delivery Optimization</b>, turn off <b>Allow downloads from other devices</b>, so your laptop doesn't share pieces of updates with other PCs on the internet.</li>
+          </ul>
+        </section>
+        <section class="post-box" aria-labelledby="apps">
+          <h2 id="apps"><span class="sec-num">4</span><span class="sr-only">. </span>Pause cloud sync, app stores and launchers</h2>
+          <ul>
+            <li><b>OneDrive</b> pauses by itself on metered connections. To pause it by hand: click its cloud icon near the clock, open <b>Help &amp; Settings</b>, choose <b>Pause syncing</b> and pick 2, 8 or 24 hours.</li>
+            <li><b>Google Drive, Dropbox and photo backup apps:</b> pause them from their icon near the clock, or choose "Wi-Fi only" or "unmetered only" in their settings where they offer it.</li>
+            <li><b>Microsoft Store:</b> open the Store, select your profile picture › <b>Settings</b>, and turn off <b>App updates</b> while you're on the hotspot.</li>
+            <li><b>Game launchers:</b> turn off automatic updates, or set them to update only when you start a game. One game update can be several gigabytes.</li>
+          </ul>
+        </section>
+        <section class="post-box" aria-labelledby="browser">
+          <h2 id="browser"><span class="sec-num">5</span><span class="sr-only">. </span>Go easy on video</h2>
+          <p>Video is by far the biggest use of data for most people. In video sites and apps, choose a lower quality (480p or 360p looks fine on a laptop for talks and lessons), turn off autoplay, and close tabs that play video in the background. Download big files, games and series on home Wi-Fi instead.</p>
+        </section>
+        <section class="post-box" aria-labelledby="measure">
+          <h2 id="measure"><span class="sec-num">6</span><span class="sr-only">. </span>Measure what you really use</h2>
+          <p>Rough guides to "how much data does an hour of video use" vary a lot between apps and quality settings. The most accurate number is the one you measure yourself:</p>
+          <ol class="steps">
+            <li>Install <a href="__ROOT__">Net Speed Meter</a> (free) and put it on the taskbar.</li>
+            <li>When you connect to the hotspot, right-click the meter and choose <b>Reset session totals</b>.</li>
+            <li>Do what you normally do, for example watch 10 minutes of a video.</li>
+            <li>Hover over the Net Speed Meter icon near the clock. It shows how much you've downloaded and uploaded since the reset. Multiply a 10-minute figure by 6 for an hour.</li>
+          </ol>
+          <aside class="tip">
+            <p><b>Watch for surprises:</b> with the meter on your taskbar, you'll see straight away if data is flowing while you're not doing anything. That's the moment to open Task Manager and <a href="__ROOT__blog/which-apps-use-internet-windows-11/">find which app it is</a>.</p>
+          </aside>
+          <p>Your phone keeps its own count too: its data usage or hotspot settings show how much the hotspot has shared, which is useful for checking against your operator's balance.</p>
+        </section>
+        <section class="post-box" aria-labelledby="checklist">
+          <h2 id="checklist">Checklist</h2>
+          <ul class="checklist">
+            <li>Hotspot marked as <b>Metered connection</b></li>
+            <li><b>Data limit</b> set to your pack size</li>
+            <li><b>Download updates over metered connections</b> off</li>
+            <li>Delivery Optimization's <b>Allow downloads from other devices</b> off</li>
+            <li>Cloud sync, Store updates and launchers paused</li>
+            <li>Video at lower quality, autoplay off</li>
+            <li>Session totals reset, meter on the taskbar</li>
+          </ul>
+        </section>
 
-    <h2 id="metered">1. Mark the hotspot as a metered connection</h2>
-    <p>This is the most important step. A <b>metered connection</b> tells Windows and well-behaved apps that data costs money, so they hold back. Windows sets Wi-Fi networks to <i>not</i> metered by default, so your phone's hotspot needs this once:</p>
-    <ol class="steps">
-      <li>Connect to your phone's hotspot.</li>
-      <li>Open <b>Settings › Network &amp; internet › Wi-Fi</b> and choose your hotspot's <b>properties</b>.</li>
-      <li>Turn on <b>Metered connection</b>.</li>
-    </ol>
-    <p>Windows remembers the setting for that network, so it applies every time you connect to the same hotspot. What changes:</p>
-    <ul>
-      <li>Some Windows updates are no longer downloaded and installed automatically.</li>
-      <li>OneDrive pauses syncing automatically (unless you've changed that in its settings).</li>
-      <li>Apps that respect the setting use less data in the background.</li>
-    </ul>
-    <p>If your laptop has a SIM card and connects to mobile data directly, Windows already treats that connection as metered.</p>
+        <section class="post-box related" aria-labelledby="related-h">
+          <h2 id="related-h">Keep reading</h2>
+          __RELATED_POSTS__
+        </section>
 
-    <h2 id="limit">2. Set a data limit</h2>
-    <p>Windows can count your data and warn you as you approach your pack's limit:</p>
-    <ol class="steps">
-      <li>Open <b>Settings › Network &amp; internet › Advanced network settings › Data usage</b>.</li>
-      <li>At the top, choose your hotspot network.</li>
-      <li>Select <b>Enter limit</b>. Choose <b>Monthly</b> or <b>One time</b> (handy for a 7-day or 30-day pack), enter the amount in MB or GB and when it resets, then <b>Save</b>.</li>
-    </ol>
-    <p>The same page shows how much each app has used on that network. A network with a data limit also stays marked as metered.</p>
-
-    <h2 id="updates">3. Keep Windows updates in check</h2>
-    <ul>
-      <li>In <b>Settings › Windows Update › Advanced options</b>, make sure <b>Download updates over metered connections</b> is <b>off</b>. Updates then wait until you're back on unmetered Wi-Fi.</li>
-      <li>Going to be on the hotspot for days? On the <b>Windows Update</b> page, choose <b>Pause updates</b> for a week and catch up later.</li>
-      <li>In <b>Settings › Windows Update › Advanced options › Delivery Optimization</b>, turn off <b>Allow downloads from other devices</b>, so your laptop doesn't share pieces of updates with other PCs on the internet.</li>
-    </ul>
-
-    <h2 id="apps">4. Pause cloud sync, app stores and launchers</h2>
-    <ul>
-      <li><b>OneDrive</b> pauses by itself on metered connections. To pause it by hand: click its cloud icon near the clock, open <b>Help &amp; Settings</b>, choose <b>Pause syncing</b> and pick 2, 8 or 24 hours.</li>
-      <li><b>Google Drive, Dropbox and photo backup apps:</b> pause them from their icon near the clock, or choose "Wi-Fi only" or "unmetered only" in their settings where they offer it.</li>
-      <li><b>Microsoft Store:</b> open the Store, select your profile picture › <b>Settings</b>, and turn off <b>App updates</b> while you're on the hotspot.</li>
-      <li><b>Game launchers:</b> turn off automatic updates, or set them to update only when you start a game. One game update can be several gigabytes.</li>
-    </ul>
-
-    <h2 id="browser">5. Go easy on video</h2>
-    <p>Video is by far the biggest use of data for most people. In video sites and apps, choose a lower quality (480p or 360p looks fine on a laptop for talks and lessons), turn off autoplay, and close tabs that play video in the background. Download big files, games and series on home Wi-Fi instead.</p>
-
-    <h2 id="measure">6. Measure what you really use</h2>
-    <p>Rough guides to "how much data does an hour of video use" vary a lot between apps and quality settings. The most accurate number is the one you measure yourself:</p>
-    <ol class="steps">
-      <li>Install <a href="__ROOT__">Net Speed Meter</a> (free) and put it on the taskbar.</li>
-      <li>When you connect to the hotspot, right-click the meter and choose <b>Reset session totals</b>.</li>
-      <li>Do what you normally do, for example watch 10 minutes of a video.</li>
-      <li>Hover over the Net Speed Meter icon near the clock. It shows how much you've downloaded and uploaded since the reset. Multiply a 10-minute figure by 6 for an hour.</li>
-    </ol>
-    <aside class="tip">
-      <p><b>Watch for surprises:</b> with the meter on your taskbar, you'll see straight away if data is flowing while you're not doing anything. That's the moment to open Task Manager and <a href="__ROOT__blog/which-apps-use-internet-windows-11/">find which app it is</a>.</p>
-    </aside>
-    <p>Your phone keeps its own count too: its data usage or hotspot settings show how much the hotspot has shared, which is useful for checking against your operator's balance.</p>
-
-    <h2 id="checklist">Checklist</h2>
-    <ul class="checklist">
-      <li>Hotspot marked as <b>Metered connection</b></li>
-      <li><b>Data limit</b> set to your pack size</li>
-      <li><b>Download updates over metered connections</b> off</li>
-      <li>Delivery Optimization's <b>Allow downloads from other devices</b> off</li>
-      <li>Cloud sync, Store updates and launchers paused</li>
-      <li>Video at lower quality, autoplay off</li>
-      <li>Session totals reset, meter on the taskbar</li>
-    </ul>
-
-    <section class="related" aria-labelledby="related-h">
-      <h2 id="related-h">Keep reading</h2>
-      <ul>
-        <li><a href="__ROOT__blog/which-apps-use-internet-windows-11/">How to see which apps are using your internet on Windows 11</a></li>
-        <li><a href="__ROOT__blog/mbps-vs-mb-per-second/">Mbps vs MB/s: why your downloads look 8 times slower than your plan</a></li>
-        <li><a href="__ROOT__blog/why-is-my-internet-slow-windows-11/">Why is my internet slow on Windows 11? 10 checks that find the cause</a></li>
-      </ul>
-    </section>
-
-    <div class="cta-box">
-      <h2>See every megabyte as it goes</h2>
-      <p>Net Speed Meter shows live speed next to the clock and totals for the session. Free, private and open source.</p>
-      <a class="btn primary" href="__ROOT__download/">Download free for Windows</a>
+        <div class="cta-box">
+          <h2>See every megabyte as it goes</h2>
+          <p>Net Speed Meter shows live speed next to the clock and totals for the session. Free, private and open source.</p>
+          <a class="btn primary" href="__ROOT__download/">Download free for Windows</a>
+        </div>
+      </div>
     </div>
   </main>
 

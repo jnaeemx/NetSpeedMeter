@@ -8,13 +8,14 @@
   __SETUP_SIZE__ (e.g. 398 KB), __DONATE_URL__, __DONATE_LABEL__, __DONATE_STATE__,
   __PAGE_UPDATED__ / __PAGE_UPDATED_TEXT__ (when this page last changed, from git)
 - lists that need every page, filled in last: __PAGE_LIST__ (site map page),
-  __BLOG_LIST__ (blog page), __BLOG_LATEST__ (home page), __BLOG_LLMS__ (llms.txt).
+  __BLOG_LIST__ (blog page), __BLOG_LATEST__ (home page), __BLOG_LLMS__ (llms.txt),
+  __RELATED_POSTS__ (three other posts, at the end of a post).
   A page is a blog post when it has <meta property="article:published_time">.
 - reads website/site.json (donation link, IndexNow key)
 - turns the newest CHANGELOG.md section into HTML for "What's new"
 - writes sitemap.xml with every page (with the date each page last changed,
-  from git, and its pictures), shown as a readable table in browsers by
-  sitemap.xsl, and fills the list of pages on the visible site map page
+  from git, and its pictures), and fills the list of pages on the visible
+  site map page (people use that page; sitemap.xml is plain XML for search engines)
 
 The installer size comes from the NSM_SETUP_BYTES environment variable (the
 Website workflow reads it from the latest GitHub release), else from dist/.
@@ -269,8 +270,9 @@ def main():
                         "published": published.group(1),
                         "cover": og_image.group(1) if og_image else "",
                     })
-            if re.search(r"__(PAGE_LIST|BLOG_LIST|BLOG_LATEST|BLOG_LLMS)__", s):   # filled in last
-                deferred.append((path, s, root))
+            if re.search(r"__(PAGE_LIST|BLOG_LIST|BLOG_LATEST|BLOG_LLMS|RELATED_POSTS)__", s):   # filled in last
+                here = "" if rel_dir == "." else rel_dir.replace(os.sep, "/") + "/"
+                deferred.append((path, s, root, here))
                 continue
             left = re.findall(r"__[A-Z_]{3,}__|<!--#include", s)
             if left:
@@ -278,11 +280,12 @@ def main():
             open(path, "w", encoding="utf-8").write(s)
 
     posts.sort(key=lambda p: (p["published"], p["path"]), reverse=True)
-    for path, s, root in deferred:
+    for path, s, root, here in deferred:
         s = s.replace("__PAGE_LIST__", page_list_html(pages, root))
         s = s.replace("__BLOG_LIST__", blog_cards_html(posts, root))
         s = s.replace("__BLOG_LATEST__", blog_cards_html(posts, root, 3, "h3"))
         s = s.replace("__BLOG_LLMS__", blog_llms(posts, site))
+        s = s.replace("__RELATED_POSTS__", blog_cards_html([p for p in posts if p["path"] != here], root, 3, "h3"))
         left = re.findall(r"__[A-Z_]{3,}__|<!--#include", s)
         if left:
             sys.exit("error: %s still has %s" % (os.path.relpath(path, OUT), sorted(set(left))))
@@ -307,7 +310,6 @@ def main():
         items.append("\n".join(entry))
     with open(os.path.join(OUT, "sitemap.xml"), "w", encoding="utf-8") as fh:
         fh.write('<?xml version="1.0" encoding="UTF-8"?>\n'
-                 '<?xml-stylesheet type="text/xsl" href="sitemap.xsl"?>\n'
                  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n'
                  '        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
                  + "\n".join(items) + "\n</urlset>\n")

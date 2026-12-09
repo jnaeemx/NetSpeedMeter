@@ -186,4 +186,33 @@
     calc.addEventListener("change", update);
     update();
   }
+
+  // 8. Blog posts: fold the contents on small screens, and mark the section being read
+  var toc = document.querySelector(".post-toc");
+  if (toc) {
+    if (window.matchMedia && window.matchMedia("(max-width: 1000px)").matches) toc.removeAttribute("open");
+    var links = Array.prototype.slice.call(toc.querySelectorAll('a[href^="#"]'));
+    var byId = {};
+    links.forEach(function (a) { byId[a.getAttribute("href").slice(1)] = a; });
+    if ("IntersectionObserver" in window) {
+      var visible = {};
+      var mark = function () {
+        var first = null;
+        links.forEach(function (a) { var id = a.getAttribute("href").slice(1); if (!first && visible[id]) first = a; });
+        if (!first) return;
+        links.forEach(function (a) { a.classList.toggle("current", a === first); if (a === first) a.setAttribute("aria-current", "location"); else a.removeAttribute("aria-current"); });
+      };
+      var io = new IntersectionObserver(function (es) {
+        es.forEach(function (e) { visible[e.target.getAttribute("data-toc")] = e.isIntersecting; });
+        mark();
+      }, { rootMargin: "-80px 0px -55% 0px" });
+      Object.keys(byId).forEach(function (id) {
+        var h = document.getElementById(id);
+        if (!h) return;
+        var box = h.closest("section") || h;
+        box.setAttribute("data-toc", id);
+        io.observe(box);
+      });
+    }
+  }
 })();
