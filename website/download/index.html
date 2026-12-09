@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Download Net Speed Meter for Windows 11 and 10 (Free)</title>
+  <meta name="description" content="Download Net Speed Meter, the free internet speed meter for Windows 11 and 10. Installer or portable version, about 380 KB, no admin rights needed.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="__SITE_URL__/download/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Download Net Speed Meter for Windows 11 and 10 (Free)">
+  <meta property="og:description" content="Free internet speed meter for Windows: live download and upload speed on your taskbar. Installer or portable.">
+  <meta property="og:url" content="__SITE_URL__/download/">
+  <meta name="twitter:title" content="Download Net Speed Meter for Windows (Free)">
+  <meta name="twitter:description" content="Free internet speed meter for Windows: live download and upload speed on your taskbar.">
+  <!--#include head-->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "Net Speed Meter", "item": "__SITE_URL__/" },
+      { "@type": "ListItem", "position": 2, "name": "Download", "item": "__SITE_URL__/download/" }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <!--#include header-->
+
+  <main id="main" class="wrap page wide">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="__ROOT__">Home</a> › Download</nav>
+    <h1>Download Net Speed Meter</h1>
+    <p class="lead-dark">Free internet speed meter for Windows 11 and Windows 10 (64-bit). Version <span data-version-only>__VERSION__</span>.</p>
+
+    <div class="autostart" role="status">
+      <p id="auto-status">Your download will start in a moment…</p>
+      <p class="small">If it doesn't, <a id="auto-link" href="__SETUP_URL__" data-download="setup">click here to download the installer</a>.</p>
+    </div>
+
+    <div class="dl-cards">
+      <div class="dl-card main">
+        <h2>Installer <span class="tag">Recommended</span></h2>
+        <p>Installs in seconds for your account only, so no administrator password is needed. Adds a Start menu entry, and you can uninstall it from Settings.</p>
+        <a class="btn primary" href="__SETUP_URL__" data-download="setup">Download installer (.exe)</a>
+      </div>
+      <div class="dl-card">
+        <h2>Portable</h2>
+        <p>No installation. Unzip, move <code>NetSpeedMeter.exe</code> to a folder where it can stay, and run it.</p>
+        <a class="btn outline" href="__PORTABLE_URL__" data-download="portable">Download portable (.zip)</a>
+      </div>
+    </div>
+
+    <h2>How to install</h2>
+    <ol class="install">
+      <li><b>Open the downloaded file</b> <code>NetSpeedMeter-Setup.exe</code> (in your browser's downloads, or the Downloads folder).</li>
+      <li><b>If Windows shows "Windows protected your PC"</b>, click <b>More info</b>, then <b>Run anyway</b>. This appears for new apps that Windows doesn't recognise yet; it doesn't mean anything was found.</li>
+      <li><b>Click through the installer.</b> Choose whether it should start with Windows and check for updates.</li>
+      <li><b>Done.</b> The speed widget appears. Right-click it for all options, such as <a href="__ROOT__show-internet-speed-on-taskbar-windows-11/">moving it onto the taskbar</a>.</li>
+    </ol>
+
+    <div class="two-col">
+      <section>
+        <h2>System requirements</h2>
+        <ul>
+          <li>Windows 11 or Windows 10, 64-bit</li>
+          <li>About 1 MB of disk space</li>
+          <li>No administrator rights, no .NET, no extra software</li>
+        </ul>
+      </section>
+      <section>
+        <h2>Is it safe?</h2>
+        <ul>
+          <li>All the <a href="https://github.com/__REPO__">source code is public</a> under the MIT License.</li>
+          <li>Every release is built automatically by GitHub Actions from that code.</li>
+          <li>Each release lists SHA-256 checksums, so you can check that your file is exactly what was built (<a href="https://github.com/__REPO__/blob/main/SECURITY.md">how to verify</a>).</li>
+          <li>No ads, no tracking: see the <a href="__ROOT__privacy/">privacy policy</a>.</li>
+        </ul>
+      </section>
+    </div>
+
+    <p class="small">Looking for an older version or the release notes? See <a href="https://github.com/__REPO__/releases">all releases on GitHub</a>.</p>
+  </main>
+
+  <!--#include footer-->
+  <script>
+    (function () {
+      // Start the installer download automatically (add ?auto=0 to the address to turn this off).
+      if (/[?&]auto=0\b/.test(location.search)) return;
+      var link = document.getElementById("auto-link");
+      var status = document.getElementById("auto-status");
+      setTimeout(function () {
+        window.location.href = link.href;
+        status.textContent = "Your download has started. Open it from your browser's downloads when it's finished.";
+      }, 1200);
+    })();
+  </script>
+  <script>window.NSM_REPO = "__REPO__";</script>
+  <script src="__ROOT__main.js" defer></script>
+</body>
+</html>

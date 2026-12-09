@@ -1,7 +1,7 @@
 # Putting Net Speed Meter on GitHub (first time only)
 
-> **Status:** steps 1–2 are done. The project lives at <https://github.com/jnaeemx/NetSpeedMeter>.
-> Still to do once: turn on two-factor authentication, turn on GitHub Pages (see [SEO.md](SEO.md)), and set the social preview image.
+> **Status:** steps 1–4 are done. The project lives at <https://github.com/jnaeemx/NetSpeedMeter>.
+> Still to do once: [protect the main branch](#protect-the-main-branch), set GitHub Pages' source to **GitHub Actions** (see [SEO.md](SEO.md)), turn on two-factor authentication, and set the social preview image.
 
 This takes about 15 minutes. You need a free GitHub account.
 
@@ -56,3 +56,16 @@ Follow [WINDOWS-WARNINGS.md](WINDOWS-WARNINGS.md): apply to SignPath Foundation 
 ## 7. From now on
 
 Every update: change the code → raise `VERSION` → add notes to `CHANGELOG.md` → **Actions › Release › Run workflow**. Full guide: [RELEASING.md](RELEASING.md).
+
+## Protect the main branch
+
+GitHub shows "Your main branch isn't protected" until you add a rule. The rule below stops anyone (including you, by accident) from deleting `main` or force-pushing over its history. Normal pushes and releases keep working.
+
+**Quickest: import the ready-made rule**
+1. On GitHub, open `.github/rulesets/protect-main.json` in this repository and click **Download raw file** (the ⤓ icon).
+2. Go to **Settings › Rules › Rulesets › New ruleset ▾ › Import a ruleset** and choose the downloaded file.
+3. Check that it says *Enforcement: Active*, target *Default branch*, rules *Restrict deletions* and *Block force pushes*. Click **Create**.
+
+**Or by hand:** Settings › Rules › Rulesets › **New ruleset › New branch ruleset** › Name: `Protect main` › Enforcement status: **Active** › Target branches: **Add target › Include default branch** › leave **Restrict deletions** and **Block force pushes** ticked › **Create**.
+
+**Optional, once other people contribute:** import `.github/rulesets/require-build.json` too. It requires the *Build and test* check to pass before anything is merged into `main`. Repository admins (you) can still push directly. Without admin rights, others (and tools such as Claude) then need to open a pull request.

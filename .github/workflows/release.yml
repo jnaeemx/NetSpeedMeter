@@ -34,7 +34,7 @@ jobs:
       SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
     steps:
       - name: Check out the code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Read and check the version
         id: version
@@ -112,7 +112,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: unsigned-setup
-          path: dist/NetSpeedMeter-Setup-${{ steps.version.outputs.version }}.exe
+          path: dist/NetSpeedMeter-Setup.exe
           if-no-files-found: error
 
       - name: Sign installer (SignPath)
@@ -130,14 +130,14 @@ jobs:
 
       - name: Use the signed installer
         if: env.SIGNPATH_API_TOKEN != ''
-        run: cp signed/setup/NetSpeedMeter-Setup-*.exe dist/
+        run: cp signed/setup/NetSpeedMeter-Setup.exe dist/NetSpeedMeter-Setup.exe
 
       # ---- Publish -----------------------------------------------------------
       - name: Checksums
         run: bash scripts/build.sh checksums
 
       - name: Build provenance attestation
-        uses: actions/attest-build-provenance@v3
+        uses: actions/attest-build-provenance@v4
         continue-on-error: true
         with:
           subject-path: |

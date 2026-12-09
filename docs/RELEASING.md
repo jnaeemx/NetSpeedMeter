@@ -27,8 +27,8 @@ You can do all of this in the browser on github.com, without installing anything
 
 5. **Release:** go to **Actions › Release › Run workflow › Run workflow**.
    In about 2 minutes (longer if signing needs your approval), the new version appears under **Releases** with:
-   - `NetSpeedMeter-Setup-1.2.0.exe` (installer)
-   - `NetSpeedMeter-1.2.0-portable.zip`
+   - `NetSpeedMeter-Setup.exe` (installer)
+   - `NetSpeedMeter-Portable.zip`
    - `SHA256SUMS.txt`
 
 6. **Done.** Users who have update checks on get a notification within a day; anyone can also click *Right-click › Updates › Check for updates now*.

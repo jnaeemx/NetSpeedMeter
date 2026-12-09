@@ -7,7 +7,7 @@ Free code signing for Windows releases is provided by [SignPath.io](https://sign
 Only files built from this repository's public source code by its GitHub Actions **Release** workflow on GitHub-hosted runners:
 
 - `NetSpeedMeter.exe` (the app, also inside the installer and the portable zip)
-- `NetSpeedMeter-Setup-<version>.exe` (the installer)
+- `NetSpeedMeter-Setup.exe` (the installer)
 
 Nothing built elsewhere, and no third-party binaries, are signed with the project's certificate.
 The project has no third-party code: it uses only the C runtime and Windows system libraries.

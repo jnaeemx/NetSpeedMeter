@@ -19,7 +19,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/jnaeemx/NetSpeedMeter/releases/latest"><b>⬇ Download the latest version</b></a> ·
+  <a href="https://github.com/jnaeemx/NetSpeedMeter/releases/latest/download/NetSpeedMeter-Setup.exe"><b>⬇ Download for Windows (installer)</b></a> ·
+  <a href="https://github.com/jnaeemx/NetSpeedMeter/releases/latest/download/NetSpeedMeter-Portable.zip">Portable zip</a> ·
   <a href="https://jnaeemx.github.io/NetSpeedMeter/"><b>🌐 Website</b></a>
 </p>
 
@@ -47,13 +48,15 @@ Windows 11 has no built-in network speed indicator on the taskbar. Net Speed Met
 - Sharp on high-DPI screens, uses almost no CPU or memory, about 220 KB
 - No ads, no tracking, no account
 
-## Install
+## Download
 
-1. Open the [latest release](../../releases/latest).
-2. Download **NetSpeedMeter-Setup-x.y.z.exe** and run it.
-   No administrator rights are needed; it installs for your Windows account only.
+| | | |
+| --- | --- | --- |
+| **Installer** (recommended) | [⬇ NetSpeedMeter-Setup.exe](https://github.com/jnaeemx/NetSpeedMeter/releases/latest/download/NetSpeedMeter-Setup.exe) | Installs for your account only, no admin rights needed |
+| **Portable** | [⬇ NetSpeedMeter-Portable.zip](https://github.com/jnaeemx/NetSpeedMeter/releases/latest/download/NetSpeedMeter-Portable.zip) | No installation: unzip, move `NetSpeedMeter.exe` to a permanent folder and run it |
 
-Prefer no installer? Download the **portable** zip, move `NetSpeedMeter.exe` to a permanent folder (for example `Documents\NetSpeedMeter`) and run it.
+These links always download the newest version. Requirements: Windows 11 or Windows 10, 64-bit.
+Older versions and release notes: [all releases](https://github.com/jnaeemx/NetSpeedMeter/releases). Download page with help: [https://jnaeemx.github.io/NetSpeedMeter/download/](https://jnaeemx.github.io/NetSpeedMeter/download/)
 
 To uninstall: **Settings › Apps › Installed apps › Net Speed Meter › Uninstall**.
 
@@ -102,7 +105,7 @@ Unit tests: `cc -std=c11 -DNSM_PARSE_ONLY -Isrc tests/test_update.c src/update.c
 | `assets/` | Icon (`app.ico`) and the script that draws it (`make_icon.py`) |
 | `installer/installer.nsi` | Windows installer (NSIS) |
 | `scripts/build.sh` | Builds everything |
-| `website/` | The project website (published to GitHub Pages by `pages.yml`) |
+| `website/` | The project website (built by `scripts/build_website.py`, published to GitHub Pages by `pages.yml`) |
 | `.github/workflows/` | Automatic builds (`build.yml`), releases (`release.yml`) and website (`pages.yml`) |
 | `VERSION`, `CHANGELOG.md` | Current version number and the list of changes |
 

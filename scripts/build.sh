@@ -6,6 +6,11 @@
 #
 # Usage:
 #   bash scripts/build.sh            # everything: exe, installer, portable zip, checksums
+#
+# Release files keep the same names in every version, so these links always
+# download the newest one:
+#   https://github.com/<owner>/<repo>/releases/latest/download/NetSpeedMeter-Setup.exe
+#   https://github.com/<owner>/<repo>/releases/latest/download/NetSpeedMeter-Portable.zip
 #   bash scripts/build.sh exe        # build/NetSpeedMeter.exe only
 #   bash scripts/build.sh installer [path/to/NetSpeedMeter.exe]
 #   bash scripts/build.sh portable  [path/to/NetSpeedMeter.exe]
@@ -89,9 +94,9 @@ build_installer() {
         -DROOT="$ROOT" \
         -DLICENSE_FILE="$BUILD/LICENSE.txt" \
         -DPROJECT_URL="$url" \
-        -DOUTFILE="$DIST/NetSpeedMeter-Setup-$VERSION.exe" \
+        -DOUTFILE="$DIST/NetSpeedMeter-Setup.exe" \
         "$ROOT/installer/installer.nsi"
-    ls -l "$DIST/NetSpeedMeter-Setup-$VERSION.exe"
+    ls -l "$DIST/NetSpeedMeter-Setup.exe"
 }
 
 build_portable() {
@@ -103,10 +108,10 @@ build_portable() {
     cp "$exe" "$stage/NetSpeedMeter.exe"
     crlf_copy "$ROOT/LICENSE" "$stage/LICENSE.txt"
     crlf_copy "$ROOT/installer/PORTABLE-README.txt" "$stage/README.txt"
-    rm -f "$DIST/NetSpeedMeter-$VERSION-portable.zip"
-    (cd "$stage" && zip -q -X "$DIST/NetSpeedMeter-$VERSION-portable.zip" NetSpeedMeter.exe LICENSE.txt README.txt)
+    rm -f "$DIST/NetSpeedMeter-Portable.zip"
+    (cd "$stage" && zip -q -X "$DIST/NetSpeedMeter-Portable.zip" NetSpeedMeter.exe LICENSE.txt README.txt)
     echo "==> Portable zip"
-    ls -l "$DIST/NetSpeedMeter-$VERSION-portable.zip"
+    ls -l "$DIST/NetSpeedMeter-Portable.zip"
 }
 
 checksums() {

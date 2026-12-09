@@ -3,7 +3,7 @@
   SignPath artifact configuration for Net Speed Meter.
   In SignPath: Project > Artifact configurations > New, paste this, and make it the default.
   The release workflow sends two signing requests per release, each a zip holding one .exe:
-  first NetSpeedMeter.exe, then NetSpeedMeter-Setup-<version>.exe (which contains the signed app).
+  first NetSpeedMeter.exe, then NetSpeedMeter-Setup.exe (which contains the signed app).
 -->
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <zip-file>

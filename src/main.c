@@ -279,7 +279,7 @@ static void Sample(void)
         if (IsPhysical(r) && IsUp(r)) anyPhysicalUp = TRUE;
     }
 
-    IfSample cur[MAX_IF];
+    IfSample cur[MAX_IF] = { { 0, 0, 0 } };
     int n = 0;
     for (ULONG i = 0; i < t->NumEntries && n < MAX_IF; i++) {
         const MIB_IF_ROW2 *r = &t->Table[i];
@@ -377,6 +377,7 @@ static NOTIFYICONDATAW g_nid;
 static BOOL            g_trayAdded;
 static BOOL            g_firstRun;
 static BOOL            g_balloonIsUpdate;   /* clicking the current balloon opens the release page */
+static BOOL            g_manualCheckPending; /* the user asked; show the result even if an automatic check answers */
 static UINT            g_msgTaskbarCreated;
 static BOOL            g_systemLight;
 static ULONG64         g_menuLuids[MAX_MENU_IF];
@@ -848,7 +849,7 @@ static void OnUpdateResult(HWND hwnd, WPARAM result, BOOL manual)
         if (result == UPDATE_NONE)
             fmtw(text, ARRAYSIZE(text), L"You have the latest version (%ls).", APP_VERSION);
         else
-            fmtw(text, ARRAYSIZE(text), L"Could not check for updates. Please check your internet connection and try again.");
+            fmtw(text, ARRAYSIZE(text), L"Could not check for updates right now. Please check your internet connection, or try again later.");
         MessageBoxW(hwnd, text, APP_NAME, MB_OK | (result == UPDATE_NONE ? MB_ICONINFORMATION : MB_ICONWARNING) |
                     MB_TOPMOST | MB_SETFOREGROUND);
     }
@@ -886,7 +887,10 @@ static void OnCommand(HWND hwnd, UINT cmd)
     case IDM_RESETTOTALS: g_totalDown = g_totalUp = 0; TrayUpdate(); break;
     case IDM_ABOUT:      ShowAbout(hwnd); break;
     case IDM_UPDATE_OPEN: Update_OpenReleasePage(); break;
-    case IDM_UPDATE_CHECK: Update_CheckAsync(TRUE); break;
+    case IDM_UPDATE_CHECK:
+        g_manualCheckPending = TRUE;   /* if a check is already running, its result is shown */
+        Update_CheckAsync(TRUE);
+        break;
     case IDM_UPDATE_AUTO:
         g_s.autoUpdate = !g_s.autoUpdate;
         ScheduleUpdateCheck(hwnd, 5000);
@@ -1122,9 +1126,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
         return 0;
 
-    case WM_APP_UPDATE:
-        OnUpdateResult(hwnd, wp, lp != 0);
+    case WM_APP_UPDATE: {
+        BOOL manual = lp != 0 || g_manualCheckPending;
+        g_manualCheckPending = FALSE;
+        OnUpdateResult(hwnd, wp, manual);
         return 0;
+    }
 
     case WM_APP_SHOW:
         g_s.showWidget = 1;

@@ -26,7 +26,7 @@ RequestExecutionLevel user
   !define PROJECT_URL ""
 !endif
 !ifndef OUTFILE
-  !define OUTFILE "NetSpeedMeter-Setup-${VERSION}.exe"
+  !define OUTFILE "NetSpeedMeter-Setup.exe"
 !endif
 
 !define APP_NAME     "Net Speed Meter"

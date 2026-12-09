@@ -15,7 +15,7 @@ Open an [issue](../../issues/new/choose). For bugs, please include your Windows 
    bash scripts/build.sh
    cc -std=c11 -DNSM_PARSE_ONLY -Isrc tests/test_update.c src/update.c -o test_update && ./test_update
    ```
-   Then try `dist/NetSpeedMeter-Setup-*.exe` on Windows. Every pull request is also built by GitHub Actions; the result can be downloaded from the run's **Artifacts**.
+   Then try `dist/NetSpeedMeter-Setup.exe` on Windows. Every pull request is also built by GitHub Actions; the result can be downloaded from the run's **Artifacts**.
 4. Add a line to the top section of `CHANGELOG.md`.
 5. Open a pull request describing what changed and why.
 

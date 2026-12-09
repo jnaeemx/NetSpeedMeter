@@ -18,6 +18,21 @@ How to add a release:
 - ...
 -->
 
+## [1.1.1] - 2026-12-09
+### Added
+- Permanent download links that always give the newest version: `releases/latest/download/NetSpeedMeter-Setup.exe` and `NetSpeedMeter-Portable.zip`.
+- Website: showcase home page, a download page that starts the download by itself, and a guide to showing internet speed on the Windows 11 taskbar.
+- Ready-to-import GitHub rulesets that protect the main branch.
+
+### Changed
+- Release files keep the same names in every version (`NetSpeedMeter-Setup.exe`, `NetSpeedMeter-Portable.zip`).
+- GitHub Actions updated to their newest versions.
+
+### Fixed
+- "Check for updates now" always gives an answer, even when an automatic check is already running.
+- Clearer message when the update check can't reach GitHub.
+- The website workflow now explains how to fix the GitHub Pages source setting.
+
 ## [1.1.0] - 2026-12-09
 ### Added
 - Windows installer: installs for your account only (no admin rights), Start menu shortcut, uninstall from Settings › Apps.

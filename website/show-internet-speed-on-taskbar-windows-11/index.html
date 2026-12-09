@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>How to Show Internet Speed on the Taskbar in Windows 11</title>
+  <meta name="description" content="Windows 11 can't show network speed on the taskbar by itself. Here's how to add a free live download and upload speed meter next to the clock in a minute.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="__SITE_URL__/show-internet-speed-on-taskbar-windows-11/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="How to Show Internet Speed on the Taskbar in Windows 11">
+  <meta property="og:description" content="Add a free, live download and upload speed meter next to the clock on your Windows 11 taskbar.">
+  <meta property="og:url" content="__SITE_URL__/show-internet-speed-on-taskbar-windows-11/">
+  <meta name="twitter:title" content="How to Show Internet Speed on the Taskbar in Windows 11">
+  <meta name="twitter:description" content="Add a free, live download and upload speed meter next to the clock on your Windows 11 taskbar.">
+  <!--#include head-->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        "headline": "How to Show Internet Speed on the Taskbar in Windows 11",
+        "description": "Windows 11 can't show network speed on the taskbar by itself. How to add a free live download and upload speed meter next to the clock.",
+        "image": "__SITE_URL__/og-image.png",
+        "author": { "@type": "Person", "name": "Sk Md Jannatul Naeem", "url": "https://github.com/jnaeemx" },
+        "publisher": { "@type": "Person", "name": "Sk Md Jannatul Naeem", "url": "https://github.com/jnaeemx" },
+        "datePublished": "2026-12-09",
+        "dateModified": "__DATE__",
+        "mainEntityOfPage": "__SITE_URL__/show-internet-speed-on-taskbar-windows-11/",
+        "about": { "@type": "SoftwareApplication", "name": "Net Speed Meter", "operatingSystem": "Windows 11, Windows 10", "applicationCategory": "UtilitiesApplication", "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" } }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Net Speed Meter", "item": "__SITE_URL__/" },
+          { "@type": "ListItem", "position": 2, "name": "Show internet speed on the taskbar", "item": "__SITE_URL__/show-internet-speed-on-taskbar-windows-11/" }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <!--#include header-->
+
+  <main id="main" class="wrap page article">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="__ROOT__">Home</a> › Guides</nav>
+    <h1>How to show internet speed on the taskbar in Windows 11</h1>
+    <p class="byline">By <a href="https://github.com/jnaeemx" rel="author">Sk Md Jannatul Naeem</a> · Updated <time datetime="__DATE__">__DATE__</time> · 4-minute read</p>
+
+    <p class="lead-dark">Want to see at a glance whether a download is moving, or why a video call is stuttering? A small speed meter on the taskbar shows your live download and upload speed all the time. Windows 11 doesn't include one, but you can add it for free in about a minute.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <b>On this page</b>
+      <ol>
+        <li><a href="#built-in">Can Windows 11 do it by itself?</a></li>
+        <li><a href="#steps">Add a speed meter to the taskbar, step by step</a></li>
+        <li><a href="#units">MB/s or Mbps: which should you choose?</a></li>
+        <li><a href="#trouble">Troubleshooting</a></li>
+      </ol>
+    </nav>
+
+    <h2 id="built-in">Can Windows 11 show internet speed on the taskbar by itself?</h2>
+    <p>No. Windows 11 has no setting that puts network speed on the taskbar. It does show speed in a few other places, but none of them stays visible while you work:</p>
+    <ul>
+      <li><b>Task Manager:</b> press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Esc</kbd>, open <b>Performance</b>, then <b>Wi-Fi</b> or <b>Ethernet</b>. You see live <i>Send</i> and <i>Receive</i> speed, but only while Task Manager is open.</li>
+      <li><b>Resource Monitor:</b> its <b>Network</b> tab lists which apps are using the network. Useful for digging in, too detailed for everyday use.</li>
+      <li><b>Settings › Network &amp; internet › Advanced network settings › Data usage:</b> shows how much data each app has used in total, not the current speed.</li>
+    </ul>
+    <p>To have the speed always in view, you need a small helper app. <a href="__ROOT__">Net Speed Meter</a> is free, open source and about 220 KB.</p>
+
+    <h2 id="steps">Add a speed meter to the taskbar, step by step</h2>
+    <ol class="steps big">
+      <li>
+        <b>Download Net Speed Meter.</b> Get the free installer from the <a href="__ROOT__download/">download page</a>. It works on Windows 11 and Windows 10 (64-bit) and needs no administrator rights.
+      </li>
+      <li>
+        <b>Run the installer.</b> If Windows shows <i>"Windows protected your PC"</i>, click <b>More info</b> › <b>Run anyway</b>. This appears for new apps that Windows doesn't recognise yet. Leave <b>Start automatically when Windows starts</b> ticked so the meter is always there.
+      </li>
+      <li>
+        <b>Right-click the speed widget</b> that appears on your screen, and choose <b>Move onto taskbar</b>.
+        <div class="figure-row" aria-hidden="true">
+          <div class="menu-mock small-menu">
+            <div class="mi">Show widget <span>✓</span></div>
+            <div class="mi">Always on top <span>✓</span></div>
+            <div class="mi sep hl">Move onto taskbar</div>
+            <div class="mi">Reset position</div>
+          </div>
+        </div>
+      </li>
+      <li>
+        <b>That's it.</b> The meter now sits next to the clock and shows download ↓ and upload ↑ speed, updated every second.
+        <div class="mini-taskbar" aria-hidden="true">
+          <span class="tb-icons"><i></i><i></i><i></i></span>
+          <span class="widget onbar"><span class="row"><span class="arrow down">↓</span><span class="num" data-demo="down">12.5</span><span class="unit" data-unit="down">MB/s</span></span><span class="row"><span class="arrow up">↑</span><span class="num" data-demo="up">850</span><span class="unit" data-unit="up">KB/s</span></span></span>
+          <span class="clock">10:42<br>09-12-2026</span>
+        </div>
+      </li>
+      <li>
+        <b>Make it yours (optional).</b> Right-click again to <b>Lock position</b>, switch to <b>Layout › One row</b> for a slim taskbar, change <b>Units</b> to Mbps, or pick a <b>Theme</b>.
+      </li>
+    </ol>
+    <p>Prefer it somewhere else? Drag the widget anywhere on the screen. It stays on top of your windows and hides itself while a game or video is full screen.</p>
+
+    <h2 id="units">MB/s or Mbps: which should you choose?</h2>
+    <p>Internet plans are sold in <b>megabits</b> per second (<b>Mbps</b>). Browsers and download managers usually show <b>megabytes</b> per second (<b>MB/s</b>). One byte is 8 bits, so the same speed looks about 8 times smaller in MB/s:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Your plan</th><th>Best case in MB/s</th></tr></thead>
+        <tbody>
+          <tr><td>10 Mbps</td><td>about 1.2 MB/s</td></tr>
+          <tr><td>50 Mbps</td><td>about 6 MB/s</td></tr>
+          <tr><td>100 Mbps</td><td>about 12 MB/s</td></tr>
+          <tr><td>500 Mbps</td><td>about 60 MB/s</td></tr>
+          <tr><td>1 Gbps (1000 Mbps)</td><td>about 119 MB/s</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Choose <b>Mbps</b> in Net Speed Meter (<b>Units › Bits</b>) to compare with your internet plan, or <b>MB/s</b> (<b>Units › Bytes</b>) to compare with file downloads.</p>
+    <p>Note that the meter shows how fast data is <i>actually</i> moving right now, not the maximum your connection could do. A speed test measures the maximum by downloading test data; Net Speed Meter just reads your PC's own counters and uses no extra data.</p>
+
+    <h2 id="trouble">Troubleshooting</h2>
+    <dl class="trouble">
+      <dt>The speed shows 0.0 KB/s</dt>
+      <dd>Nothing is being downloaded or uploaded at the moment. Open a website or video and it will move. If it stays at zero, right-click › <b>Network adapter</b> › <b>All adapters (automatic)</b>.</dd>
+      <dt>The widget went behind the taskbar</dt>
+      <dd>Clicking the taskbar can bring it to the front for a moment. Net Speed Meter moves back on top within a second. Make sure <b>Always on top</b> is ticked.</dd>
+      <dt>The widget disappeared</dt>
+      <dd>Left-click the Net Speed Meter icon in the system tray (click ˄ next to the clock if it's hidden) to show it again, or right-click › <b>Reset position</b>. It also hides on purpose while an app is full screen.</dd>
+      <dt>It doesn't start with Windows</dt>
+      <dd>Right-click › tick <b>Start with Windows</b>. Also check <b>Settings › Apps › Startup</b>, where Net Speed Meter must be switched on.</dd>
+    </dl>
+
+    <div class="cta-box">
+      <h2>Get Net Speed Meter</h2>
+      <p>Free, open source, no ads. About 380 KB.</p>
+      <a class="btn primary" href="__ROOT__download/">Download for Windows</a>
+    </div>
+  </main>
+
+  <!--#include footer-->
+  <script>window.NSM_REPO = "__REPO__";</script>
+  <script src="__ROOT__main.js" defer></script>
+</body>
+</html>

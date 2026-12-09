@@ -23,8 +23,8 @@ $CHANGES
 
 | File | What it is |
 | --- | --- |
-| **NetSpeedMeter-Setup-$VERSION.exe** | Installer (recommended). Installs for your Windows account only, no administrator rights needed. Uninstall from Settings > Apps. |
-| **NetSpeedMeter-$VERSION-portable.zip** | No installation: unzip, move \`NetSpeedMeter.exe\` to a permanent folder and run it. |
+| **NetSpeedMeter-Setup.exe** | Installer (recommended). Installs for your Windows account only, no administrator rights needed. Uninstall from Settings > Apps. |
+| **NetSpeedMeter-Portable.zip** | No installation: unzip, move \`NetSpeedMeter.exe\` to a permanent folder and run it. |
 | **SHA256SUMS.txt** | Checksums, to confirm your download is exactly the file built here. |
 
 Already using Net Speed Meter? Just run the new installer. It closes the old version, keeps your settings, and starts the new one.

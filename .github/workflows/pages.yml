@@ -9,7 +9,8 @@ on:
     paths:
       - 'website/**'
       - 'VERSION'
-      - 'scripts/build-website.sh'
+      - 'scripts/build_website.py'
+      - 'CHANGELOG.md'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -33,25 +34,30 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent 2>/dev/null; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
+          if ! info="$(gh api "repos/$GITHUB_REPOSITORY/pages" 2>/dev/null)"; then
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             echo "::warning::GitHub Pages is not turned on yet. Open Settings > Pages, set Source to 'GitHub Actions', then run this workflow again (Actions > Website > Run workflow)."
+            exit 0
           fi
+          if [ "$(jq -r '.build_type' <<< "$info")" != "workflow" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::error::GitHub Pages is set to 'Deploy from a branch', so it shows the README instead of the website. Open Settings > Pages and change Source to 'GitHub Actions', then run this workflow again (Actions > Website > Run workflow)."
+            exit 1
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
 
       - name: Check out the code
         if: steps.check.outputs.enabled == 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up Pages
         id: pages
         if: steps.check.outputs.enabled == 'true'
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Fill in addresses, version and date
         if: steps.check.outputs.enabled == 'true'
-        run: bash scripts/build-website.sh "${{ steps.pages.outputs.base_url }}"
+        run: python3 scripts/build_website.py "${{ steps.pages.outputs.base_url }}"
 
       - name: Upload the website
         if: steps.check.outputs.enabled == 'true'
@@ -69,4 +75,4 @@ jobs:
     steps:
       - name: Publish to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

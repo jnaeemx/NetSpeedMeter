@@ -2,37 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Net Speed Meter – Free Internet Speed Meter for Windows 11</title>
   <meta name="description" content="Free, open-source internet speed meter for Windows 11 and 10. See your live download and upload speed in a tiny widget on the taskbar. No ads, no tracking.">
-  <meta name="keywords" content="net speed meter, internet speed meter for Windows 11, network speed monitor, show internet speed on taskbar, download upload speed meter, bandwidth monitor, free, open source">
-  <meta name="author" content="Sk Md Jannatul Naeem">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <link rel="canonical" href="__SITE_URL__/">
-  <meta name="theme-color" content="#1d4ed8">
-  <!-- Google Search Console: paste your verification tag on the next line (see docs/SEO.md) -->
-
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Net Speed Meter">
   <meta property="og:title" content="Net Speed Meter – Free Internet Speed Meter for Windows 11 & 10">
   <meta property="og:description" content="See your live download and upload speed in a tiny always-on-top widget or on the taskbar. Free, open source, no ads, no tracking.">
   <meta property="og:url" content="__SITE_URL__/">
-  <meta property="og:image" content="__SITE_URL__/og-image.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Net Speed Meter widget showing download 12.5 MB/s and upload 850 KB/s">
-  <meta property="og:locale" content="en_US">
-  <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Net Speed Meter – Free Internet Speed Meter for Windows 11 & 10">
   <meta name="twitter:description" content="Live download and upload speed in a tiny widget on your Windows taskbar. Free and open source.">
-  <meta name="twitter:image" content="__SITE_URL__/og-image.png">
-
-  <link rel="icon" href="favicon.ico" sizes="any">
-  <link rel="icon" href="icon-32.png" type="image/png" sizes="32x32">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="manifest" href="site.webmanifest">
-  <link rel="stylesheet" href="style.css">
-
+  <!--#include head-->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -49,15 +29,14 @@
         "applicationSubCategory": "Network monitor",
         "operatingSystem": "Windows 11, Windows 10 (64-bit)",
         "softwareVersion": "__VERSION__",
-        "downloadUrl": "https://github.com/__REPO__/releases/latest",
-        "installUrl": "https://github.com/__REPO__/releases/latest",
+        "downloadUrl": "__SETUP_URL__",
+        "installUrl": "__SITE_URL__/download/",
         "fileSize": "380 KB",
         "license": "https://opensource.org/licenses/MIT",
         "isAccessibleForFree": true,
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
         "author": { "@id": "__SITE_URL__/#author" },
         "publisher": { "@id": "__SITE_URL__/#author" },
-        "codeRepository": "https://github.com/__REPO__",
         "dateModified": "__DATE__"
       },
       {
@@ -100,23 +79,7 @@
   </script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
-
-  <header class="site-header">
-    <div class="wrap nav">
-      <a class="brand" href="./" aria-label="Net Speed Meter home">
-        <img src="icon-32.png" width="28" height="28" alt="">
-        <span>Net Speed Meter</span>
-      </a>
-      <nav aria-label="Main">
-        <a href="#features">Features</a>
-        <a href="#taskbar">Taskbar</a>
-        <a href="#install">Install</a>
-        <a href="#faq">FAQ</a>
-        <a href="https://github.com/__REPO__">GitHub</a>
-      </nav>
-    </div>
-  </header>
+  <!--#include header-->
 
   <main id="main">
     <section class="hero">
@@ -126,10 +89,13 @@
           <h1>Net Speed Meter: a free internet speed meter for Windows 11</h1>
           <p class="lead">See your live <strong class="dl">download ↓</strong> and <strong class="ul">upload ↑</strong> speed at a glance, in a tiny widget that sits on your taskbar or anywhere on your screen.</p>
           <div class="cta">
-            <a class="btn primary" data-download href="https://github.com/__REPO__/releases/latest">Download for Windows</a>
-            <a class="btn ghost" href="https://github.com/__REPO__">View source code</a>
+            <a class="btn primary" href="__SETUP_URL__" data-download="setup">
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M11 3h2v10.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17zM5 19h14v2H5z"/></svg>
+              Download for Windows
+            </a>
+            <a class="btn ghost" href="__ROOT__download/">More download options</a>
           </div>
-          <p class="meta" data-version>Version __VERSION__ · About 380 KB · No admin rights needed</p>
+          <p class="meta" data-version>Version __VERSION__ · About 380 KB · No admin rights needed · Windows 11 / 10 (64-bit)</p>
         </div>
 
         <figure class="demo" aria-label="Illustration of the Net Speed Meter widget on a Windows taskbar">
@@ -152,90 +118,157 @@
       </div>
     </section>
 
-    <section id="features" class="wrap section">
-      <h2>Everything you need to watch your internet speed</h2>
-      <p class="sub">A small, fast net speed monitor that stays out of your way.</p>
-      <div class="grid">
-        <article class="card"><h3>Live download &amp; upload</h3><p>Real-time internet speed, updated every second, with clear green ↓ and orange ↑ arrows.</p></article>
-        <article class="card"><h3>On the taskbar or floating</h3><p>Drag the widget anywhere, or put it on the Windows 11 taskbar next to the clock with one click.</p></article>
-        <article class="card"><h3>Always on top</h3><p>Stays visible over your apps and hides itself while you play a game or watch a video full screen.</p></article>
-        <article class="card"><h3>Starts with Windows</h3><p>Runs quietly from the moment you sign in. Turn it off any time from the menu.</p></article>
-        <article class="card"><h3>Tray icon with totals</h3><p>Hover the tray icon to see speeds and how much data you downloaded and uploaded this session.</p></article>
-        <article class="card"><h3>Your style</h3><p>MB/s or Mbps, three text sizes, one or two rows, dark or light theme, adjustable opacity.</p></article>
-        <article class="card"><h3>Light as a feather</h3><p>About 220 KB, written in plain C. It uses almost no CPU or memory and no extra internet data.</p></article>
-        <article class="card"><h3>Private and open</h3><p>No ads, no tracking, no account. All code is public on GitHub under the MIT License.</p></article>
-      </div>
+    <section class="trust" aria-label="Highlights">
+      <ul class="wrap">
+        <li><b>100% free</b><span>no ads, no paid version</span></li>
+        <li><b>Open source</b><span>MIT License, code on GitHub</span></li>
+        <li><b>Private</b><span>no tracking, no account</span></li>
+        <li><b>Tiny</b><span>about 220 KB, plain C</span></li>
+        <li><b>Live</b><span>updates every second</span></li>
+      </ul>
     </section>
 
-    <section id="taskbar" class="band">
-      <div class="wrap two">
-        <div>
-          <h2>Show internet speed on the Windows 11 taskbar</h2>
-          <p>Windows 11 has no built-in way to show network speed on the taskbar. Net Speed Meter adds one:</p>
-          <ol class="steps">
-            <li>Install and start Net Speed Meter.</li>
-            <li>Right-click the speed widget.</li>
-            <li>Choose <b>Move onto taskbar</b>. The widget moves next to the clock and stays there.</li>
-          </ol>
-          <p>Prefer it somewhere else? Just drag it. Lock its position from the same menu.</p>
+    <section id="showcase" class="wrap section">
+      <h2>Make it look the way you like</h2>
+      <p class="sub">Pick a theme, size and layout from the right-click menu. Every style updates live, every second.</p>
+      <div class="gallery">
+        <figure class="look">
+          <div class="stage dark-bg">
+            <div class="widget" aria-hidden="true">
+              <div class="row"><span class="arrow down">↓</span><span class="num" data-demo="down">12.5</span><span class="unit" data-unit="down">MB/s</span></div>
+              <div class="row"><span class="arrow up">↑</span><span class="num" data-demo="up">850</span><span class="unit" data-unit="up">KB/s</span></div>
+            </div>
+          </div>
+          <figcaption><b>Dark theme</b> · two rows</figcaption>
+        </figure>
+        <figure class="look">
+          <div class="stage light-bg">
+            <div class="widget light" aria-hidden="true">
+              <div class="row"><span class="arrow down">↓</span><span class="num" data-demo="down">12.5</span><span class="unit" data-unit="down">MB/s</span></div>
+              <div class="row"><span class="arrow up">↑</span><span class="num" data-demo="up">850</span><span class="unit" data-unit="up">KB/s</span></div>
+            </div>
+          </div>
+          <figcaption><b>Light theme</b> · matches Windows light mode</figcaption>
+        </figure>
+        <figure class="look">
+          <div class="stage taskbar-bg">
+            <div class="widget one-row" aria-hidden="true">
+              <span class="row"><span class="arrow down">↓</span><span class="num" data-demo="down">12.5</span><span class="unit" data-unit="down">MB/s</span></span>
+              <span class="row"><span class="arrow up">↑</span><span class="num" data-demo="up">850</span><span class="unit" data-unit="up">KB/s</span></span>
+            </div>
+          </div>
+          <figcaption><b>One row</b> · fits slim taskbars</figcaption>
+        </figure>
+        <figure class="look">
+          <div class="stage dark-bg">
+            <div class="widget large" aria-hidden="true">
+              <div class="row"><span class="arrow down">↓</span><span class="num" data-demo="down" data-mode="bits">105</span><span class="unit" data-unit="down" data-mode="bits">Mbps</span></div>
+              <div class="row"><span class="arrow up">↑</span><span class="num" data-demo="up" data-mode="bits">6.96</span><span class="unit" data-unit="up" data-mode="bits">Mbps</span></div>
+            </div>
+          </div>
+          <figcaption><b>Large text in Mbps</b> · like your internet plan</figcaption>
+        </figure>
+      </div>
+      <p class="small center">Illustrations. Also: adjustable opacity, "match Windows" theme, and a choice of network adapter.</p>
+    </section>
+
+    <section id="features" class="band">
+      <div class="wrap">
+        <h2>Everything you need to watch your internet speed</h2>
+        <p class="sub">A small, fast net speed monitor that stays out of your way.</p>
+        <div class="grid">
+          <article class="card"><span class="ico" aria-hidden="true">⇅</span><h3>Live download &amp; upload</h3><p>Real-time internet speed, updated every second, with clear green ↓ and orange ↑ arrows.</p></article>
+          <article class="card"><span class="ico" aria-hidden="true">▭</span><h3>On the taskbar or floating</h3><p>Drag the widget anywhere, or put it on the Windows 11 taskbar next to the clock with one click.</p></article>
+          <article class="card"><span class="ico" aria-hidden="true">⧉</span><h3>Always on top</h3><p>Stays visible over your apps and hides itself while you play a game or watch a video full screen.</p></article>
+          <article class="card"><span class="ico" aria-hidden="true">⏻</span><h3>Starts with Windows</h3><p>Runs quietly from the moment you sign in. Turn it off any time from the menu.</p></article>
+          <article class="card"><span class="ico" aria-hidden="true">Σ</span><h3>Session totals</h3><p>Hover the tray icon to see speeds and how much you downloaded and uploaded since it started.</p></article>
+          <article class="card"><span class="ico" aria-hidden="true">🎨</span><h3>Your style</h3><p>MB/s or Mbps, three text sizes, one or two rows, dark or light theme, adjustable opacity.</p></article>
+          <article class="card"><span class="ico" aria-hidden="true">⚡</span><h3>Light as a feather</h3><p>About 220 KB, written in plain C. Uses almost no CPU or memory and no extra internet data.</p></article>
+          <article class="card"><span class="ico" aria-hidden="true">🔔</span><h3>Update notices</h3><p>Optionally tells you when a new version is out, with a one-click link to download it.</p></article>
         </div>
-        <div class="menu-mock" aria-hidden="true">
-          <div class="mi">Show widget <span>✓</span></div>
-          <div class="mi">Always on top <span>✓</span></div>
-          <div class="mi">Lock position</div>
-          <div class="mi sep">Units ›</div>
-          <div class="mi">Text size ›</div>
-          <div class="mi">Theme ›</div>
-          <div class="mi sep hl">Move onto taskbar</div>
-          <div class="mi">Start with Windows <span>✓</span></div>
-          <div class="mi">Exit</div>
+      </div>
+    </section>
+
+    <section id="taskbar" class="wrap section two">
+      <div>
+        <h2>Show internet speed on the Windows 11 taskbar</h2>
+        <p>Windows 11 has no built-in way to show network speed on the taskbar. Net Speed Meter adds one:</p>
+        <ol class="steps">
+          <li>Install and start Net Speed Meter.</li>
+          <li>Right-click the speed widget.</li>
+          <li>Choose <b>Move onto taskbar</b>. The widget moves next to the clock and stays there.</li>
+        </ol>
+        <p><a href="__ROOT__show-internet-speed-on-taskbar-windows-11/">Read the full guide, with tips on MB/s vs Mbps →</a></p>
+      </div>
+      <div class="menu-mock" aria-hidden="true">
+        <div class="mi">Show widget <span>✓</span></div>
+        <div class="mi">Always on top <span>✓</span></div>
+        <div class="mi">Lock position</div>
+        <div class="mi sep">Units ›</div>
+        <div class="mi">Text size ›</div>
+        <div class="mi">Theme ›</div>
+        <div class="mi sep hl">Move onto taskbar</div>
+        <div class="mi">Start with Windows <span>✓</span></div>
+        <div class="mi">Exit</div>
+      </div>
+    </section>
+
+    <section id="download" class="band">
+      <div class="wrap">
+        <h2>Download Net Speed Meter</h2>
+        <p class="sub">Free for Windows 11 and Windows 10 (64-bit). No account, no ads.</p>
+        <div class="dl-cards">
+          <div class="dl-card main">
+            <h3>Installer <span class="tag">Recommended</span></h3>
+            <p>Installs in seconds for your account only, so no administrator password is needed. Adds a Start menu entry, and you can uninstall it from Settings.</p>
+            <a class="btn primary" href="__SETUP_URL__" data-download="setup">Download installer (.exe)</a>
+          </div>
+          <div class="dl-card">
+            <h3>Portable</h3>
+            <p>No installation. Unzip, move <code>NetSpeedMeter.exe</code> to a folder where it can stay, and run it.</p>
+            <a class="btn outline" href="__PORTABLE_URL__" data-download="portable">Download portable (.zip)</a>
+          </div>
+        </div>
+        <div class="note">
+          <p><b>Seeing "Windows protected your PC"?</b> Windows shows this for new apps it doesn't recognise yet; it doesn't mean anything was found. Click <b>More info</b> › <b>Run anyway</b>. Every release is built automatically from the <a href="https://github.com/__REPO__">public source code</a>, with <a href="https://github.com/__REPO__/releases/latest">checksums</a> to verify your download.</p>
         </div>
       </div>
     </section>
 
-    <section id="install" class="wrap section">
-      <h2>How to install</h2>
-      <ol class="install">
-        <li><b>Download</b> <a data-download href="https://github.com/__REPO__/releases/latest">NetSpeedMeter-Setup.exe</a> from the latest release.</li>
-        <li><b>Run it.</b> It installs for your account only, so no administrator password is needed.</li>
-        <li><b>Done.</b> The speed widget appears, and it starts with Windows from now on.</li>
-      </ol>
-      <div class="note">
-        <p><b>Seeing "Windows protected your PC"?</b> Windows shows this for new apps it doesn't recognise yet; it doesn't mean anything was found. Click <b>More info</b> › <b>Run anyway</b>. Every release is built automatically from the <a href="https://github.com/__REPO__">public source code</a>, with checksums to verify your download.</p>
+    <section id="whats-new" class="wrap section">
+      <h2>What's new in version __VERSION__</h2>
+      <div class="changelog">
+        <!--#include changelog-->
       </div>
-      <p class="small">Prefer no installer? Get the portable zip from the <a href="https://github.com/__REPO__/releases/latest">releases page</a>. To uninstall: Settings › Apps › Installed apps › Net Speed Meter › Uninstall.</p>
+      <p><a href="https://github.com/__REPO__/blob/main/CHANGELOG.md">Full change history →</a></p>
     </section>
 
-    <section id="faq" class="wrap section">
-      <h2>Frequently asked questions</h2>
-      <div class="faq">
-        <details><summary>Is Net Speed Meter free?</summary><p>Yes. Net Speed Meter is completely free and open source under the MIT License. There are no ads, no paid version and no account.</p></details>
-        <details><summary>How do I show internet speed on the taskbar in Windows 11?</summary><p>Install Net Speed Meter, right-click the speed widget and choose <b>Move onto taskbar</b>. It moves next to the clock and stays above the taskbar, showing download and upload speed.</p></details>
-        <details><summary>Does Net Speed Meter work on Windows 10?</summary><p>Yes. It works on 64-bit Windows 11 and Windows 10.</p></details>
-        <details><summary>Is Net Speed Meter a speed test?</summary><p>No. A speed test measures the maximum speed of your connection by downloading test data. Net Speed Meter shows how fast data is actually moving right now, using your PC's own network counters, so it uses no extra internet data.</p></details>
-        <details><summary>Why does Windows show "Windows protected your PC"?</summary><p>Microsoft Defender SmartScreen shows this for new apps it does not recognise yet. It does not mean a problem was found. Click <b>More info</b>, then <b>Run anyway</b>. Every release is built automatically from the public source code on GitHub.</p></details>
-        <details><summary>Does Net Speed Meter collect my data?</summary><p>No. It reads network counters on your PC and sends nothing anywhere. The only internet request is an optional check for a new version on GitHub, which you can turn off. See the <a href="privacy.html">privacy policy</a>.</p></details>
-        <details><summary>How do I uninstall Net Speed Meter?</summary><p>Open <b>Settings › Apps › Installed apps</b>, find Net Speed Meter and choose <b>Uninstall</b>. It removes the app, its settings and its startup entry.</p></details>
+    <section id="faq" class="band">
+      <div class="wrap">
+        <h2>Frequently asked questions</h2>
+        <div class="faq">
+          <details><summary>Is Net Speed Meter free?</summary><p>Yes. Net Speed Meter is completely free and open source under the MIT License. There are no ads, no paid version and no account.</p></details>
+          <details><summary>How do I show internet speed on the taskbar in Windows 11?</summary><p>Install Net Speed Meter, right-click the speed widget and choose <b>Move onto taskbar</b>. It moves next to the clock and stays above the taskbar, showing download and upload speed. See the <a href="__ROOT__show-internet-speed-on-taskbar-windows-11/">step-by-step guide</a>.</p></details>
+          <details><summary>Does Net Speed Meter work on Windows 10?</summary><p>Yes. It works on 64-bit Windows 11 and Windows 10.</p></details>
+          <details><summary>Is Net Speed Meter a speed test?</summary><p>No. A speed test measures the maximum speed of your connection by downloading test data. Net Speed Meter shows how fast data is actually moving right now, using your PC's own network counters, so it uses no extra internet data.</p></details>
+          <details><summary>Why does Windows show "Windows protected your PC"?</summary><p>Microsoft Defender SmartScreen shows this for new apps it does not recognise yet. It does not mean a problem was found. Click <b>More info</b>, then <b>Run anyway</b>. Every release is built automatically from the public source code on GitHub.</p></details>
+          <details><summary>Does Net Speed Meter collect my data?</summary><p>No. It reads network counters on your PC and sends nothing anywhere. The only internet request is an optional check for a new version on GitHub, which you can turn off. See the <a href="__ROOT__privacy/">privacy policy</a>.</p></details>
+          <details><summary>How do I uninstall Net Speed Meter?</summary><p>Open <b>Settings › Apps › Installed apps</b>, find Net Speed Meter and choose <b>Uninstall</b>. It removes the app, its settings and its startup entry.</p></details>
+        </div>
       </div>
     </section>
 
     <section class="wrap section author">
-      <img src="icon-192.png" width="72" height="72" alt="Net Speed Meter icon" loading="lazy">
+      <img src="__ROOT__icon-192.png" width="72" height="72" alt="Net Speed Meter icon" loading="lazy">
       <div>
         <h2>Made by Sk Md Jannatul Naeem</h2>
-        <p>Net Speed Meter is an open-source project by <a href="https://github.com/jnaeemx" rel="author">Sk Md Jannatul Naeem</a>. Ideas, bug reports and contributions are welcome on <a href="https://github.com/__REPO__/issues">GitHub</a>. If you like it, give it a ⭐ on GitHub. It helps others find it.</p>
+        <p>Net Speed Meter is an open-source project by <a href="https://github.com/jnaeemx" rel="author">Sk Md Jannatul Naeem</a>. Ideas, bug reports and contributions are welcome on <a href="https://github.com/__REPO__/issues">GitHub</a>. If you like it, give it a ⭐ <a href="https://github.com/__REPO__">star on GitHub</a>. It helps others find it.</p>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap foot">
-      <p>© 2026 Sk Md Jannatul Naeem · <a href="https://github.com/__REPO__/blob/main/LICENSE">MIT License</a></p>
-      <p><a href="privacy.html">Privacy</a> · <a href="https://github.com/__REPO__">Source code</a> · <a href="https://github.com/__REPO__/releases">Releases</a> · <a href="https://github.com/__REPO__/blob/main/docs/CODE_SIGNING_POLICY.md">Code signing policy</a></p>
-    </div>
-  </footer>
-
+  <!--#include footer-->
   <script>window.NSM_REPO = "__REPO__";</script>
-  <script src="main.js" defer></script>
+  <script src="__ROOT__main.js" defer></script>
 </body>
 </html>
