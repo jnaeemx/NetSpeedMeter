@@ -22,6 +22,10 @@ Key facts:
 - [How to show internet speed on the taskbar in Windows 11](__SITE_URL__/show-internet-speed-on-taskbar-windows-11/): guide, MB/s vs Mbps, troubleshooting
 - [Privacy policy](__SITE_URL__/privacy/)
 
+## Blog posts
+
+__BLOG_LLMS__
+
 ## Direct downloads (always the newest version)
 
 - [Installer](__SETUP_URL__)

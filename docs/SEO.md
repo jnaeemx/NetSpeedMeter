@@ -9,9 +9,37 @@
 
 The website updates by itself a few minutes after you commit.
 
+## Sitemap: submit it once
+
+The website builds its sitemap by itself every time it updates, so you never edit it by hand:
+
+| File | Address | For |
+| --- | --- | --- |
+| XML sitemap | <https://jnaeemx.github.io/NetSpeedMeter/sitemap.xml> | Search engines. Lists every page with the date it last changed (from git) and its pictures. Opens as a readable table in a browser. |
+| Site map page | <https://jnaeemx.github.io/NetSpeedMeter/sitemap/> | People. Every page, download and project link in one list; linked from every page's footer. |
+| robots.txt | <https://jnaeemx.github.io/NetSpeedMeter/robots.txt> | Points crawlers to the sitemap. |
+
+Submit it once in each search engine; they re-read it on their own after that:
+
+1. **Google Search Console** (<https://search.google.com/search-console>) › your property › **Sitemaps** › under *Add a new sitemap* type `sitemap.xml` › **Submit**. The status should turn to *Success* within a day or two. (Google no longer accepts "ping" links for sitemaps, so this is the way.)
+2. **Bing Webmaster Tools** (<https://www.bing.com/webmasters>) › your site › **Sitemaps** › **Submit sitemap** › paste the full address above › **Submit**. Bing (and through it Copilot and ChatGPT search, DuckDuckGo and Yahoo) is also told about every change automatically by IndexNow after each website update.
+
+New pages and blog posts are added to the sitemap automatically.
+
+## Blog: adding a post
+
+Posts live in `website/blog/<address>/index.html` (for example `website/blog/mbps-vs-mb-per-second/`). To add one:
+
+1. Copy an existing post's folder and rename it to the new address (short, lowercase, words joined by `-`).
+2. Change the title, description, `og:` and `twitter:` lines, the `canonical` address, `article:published_time` (the publishing date) and the text. Keep `__PAGE_UPDATED__` and `__PAGE_UPDATED_NOTE__` as they are: the build fills in when the post last changed.
+3. Add a line for its cover picture to `POSTS` in `assets/make_blog_images.py`, run `python3 assets/make_blog_images.py`, and point the post's `og:image` and `twitter:image` to `blog/covers/<name>.jpg`.
+4. Commit. The blog page, the "From the blog" section on the home page, `sitemap.xml`, the site map page and `llms.txt` list the new post by themselves.
+
+Good topics answer a question people type into search engines or AI chats, with steps they can follow in Windows' own settings. Check every setting path on a current Windows 11 PC before publishing.
+
 ## Already done in this repository
 
-- **Website** (`website/`, built by `scripts/build_website.py` and published by the *Website* workflow to GitHub Pages) with four pages: home/showcase, download (starts the download by itself), the guide *How to show internet speed on the taskbar in Windows 11*, and privacy. It has:
+- **Website** (`website/`, built by `scripts/build_website.py` and published by the *Website* workflow to GitHub Pages) with a home page, download page (starts the download by itself on Windows PCs), a blog with five guides, a privacy page and a site map page. It has:
   - a keyword-focused title, description and headings ("internet speed meter for Windows 11", "show internet speed on taskbar", "net speed monitor")
   - a canonical address, `robots.txt` and `sitemap.xml`, filled in automatically with the real site address
   - structured data (schema.org `SoftwareApplication`, `Person`, `WebSite`, `FAQPage`), so search engines understand it is free Windows software by Sk Md Jannatul Naeem
@@ -20,7 +48,8 @@ The website updates by itself a few minutes after you commit.
   - a visible FAQ that answers common searches (15 questions, worded the way people ask search engines and AI assistants), breadcrumbs, and article markup for the guide
   - structured data that is always in step with the page: the FAQ markup is generated from the visible questions at build time; also `HowTo` (install steps), `SoftwareSourceCode`, `WebPage` with dates, and the release date and installer size
   - an "at a glance" facts table (price, Windows versions, size, version, privacy, license, developer): short, quotable facts that search engines and AI assistants (ChatGPT, Claude, Perplexity, Copilot, Gemini) can lift into answers
-  - **`llms.txt`**: a plain-text summary of the app for AI assistants, with links to every page and the downloads
+  - **`llms.txt`**: a plain-text summary of the app for AI assistants, with links to every page, blog post and download
+  - a **blog** with practical Windows guides (Mbps vs MB/s with a calculator, slow internet checklist, finding apps that use data, saving mobile data on a hotspot) and the taskbar guide; each post has article markup, its own share picture and links to related posts
   - **`robots.txt`** that welcomes all crawlers, including AI search crawlers, and points to the sitemap
   - **IndexNow**: after each website update the Website workflow tells Bing, Yandex and other IndexNow search engines which pages changed. Bing's index also feeds Copilot and ChatGPT search, so updates reach them sooner
   - fast and accessible: no web fonts, trackers or frameworks; Lighthouse scores 100 for performance, accessibility, best practices and SEO on phone and desktop

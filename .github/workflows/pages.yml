@@ -59,6 +59,8 @@ jobs:
       - name: Check out the code
         if: steps.check.outputs.enabled == 'true'
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # full history, so the sitemap knows when each page last changed
 
       - name: Set up Pages
         id: pages

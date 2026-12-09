@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>How to See Which Apps Are Using Your Internet on Windows 11 – Net Speed Meter</title>
+  <meta name="description" content="Four built-in ways to find which apps use your internet on Windows 11, right now and over the last 30 days: Task Manager, Resource Monitor, Data usage and App history.">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+  <link rel="canonical" href="__SITE_URL__/blog/which-apps-use-internet-windows-11/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="How to see which apps are using your internet on Windows 11">
+  <meta property="og:description" content="Find the apps using your internet right now and over the last 30 days, with tools already in Windows 11.">
+  <meta property="og:url" content="__SITE_URL__/blog/which-apps-use-internet-windows-11/">
+  <meta property="og:image" content="__SITE_URL__/blog/covers/which-apps-use-internet-windows-11.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Which apps are using my internet?">
+  <meta property="article:published_time" content="2026-12-10">
+  <meta property="article:modified_time" content="__PAGE_UPDATED__">
+  <meta property="article:author" content="https://github.com/jnaeemx">
+  <meta name="twitter:title" content="How to see which apps are using your internet on Windows 11">
+  <meta name="twitter:description" content="Find the apps using your internet, right now and over the last 30 days.">
+  <meta name="twitter:image" content="__SITE_URL__/blog/covers/which-apps-use-internet-windows-11.jpg">
+  <!--#include head-->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BlogPosting",
+        "headline": "How to see which apps are using your internet on Windows 11",
+        "description": "Four built-in ways to find which apps use your internet on Windows 11, right now and over the last 30 days.",
+        "image": "__SITE_URL__/blog/covers/which-apps-use-internet-windows-11.jpg",
+        "datePublished": "2026-12-10",
+        "dateModified": "__PAGE_UPDATED__",
+        "author": { "@type": "Person", "name": "Sk Md Jannatul Naeem", "url": "https://github.com/jnaeemx" },
+        "publisher": { "@type": "Person", "name": "Sk Md Jannatul Naeem", "url": "https://github.com/jnaeemx" },
+        "mainEntityOfPage": "__SITE_URL__/blog/which-apps-use-internet-windows-11/",
+        "isPartOf": { "@id": "__SITE_URL__/blog/#blog" },
+        "inLanguage": "en"
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Net Speed Meter", "item": "__SITE_URL__/" },
+          { "@type": "ListItem", "position": 2, "name": "Blog", "item": "__SITE_URL__/blog/" },
+          { "@type": "ListItem", "position": 3, "name": "Which apps are using your internet", "item": "__SITE_URL__/blog/which-apps-use-internet-windows-11/" }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <!--#include header-->
+
+  <main id="main" class="wrap page article">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="__ROOT__">Home</a> › <a href="__ROOT__blog/">Blog</a> › Which apps use your internet</nav>
+    <h1>How to see which apps are using your internet on Windows 11</h1>
+    <p class="byline">By <a href="https://github.com/jnaeemx" rel="author">Sk Md Jannatul Naeem</a>. Published <time datetime="2026-12-10">December 10, 2026</time>.__PAGE_UPDATED_NOTE__ 6-minute read.</p>
+
+    <p class="lead-dark">Your speed meter says something is downloading, but you aren't doing anything. Or your data plan ran out halfway through the month. Windows 11 already has the tools to find out which app is responsible, both right now and over the past month. Here are four, from quickest to most detailed, and what to do once you've found the culprit.</p>
+
+    <nav class="toc" aria-label="On this page">
+      <b>On this page</b>
+      <ol>
+        <li><a href="#task-manager">Right now: Task Manager</a></li>
+        <li><a href="#resmon">In detail: Resource Monitor</a></li>
+        <li><a href="#history">Over the last 30 days: Data usage and App history</a></li>
+        <li><a href="#updates">Windows updates: Delivery Optimization's activity monitor</a></li>
+        <li><a href="#usual">The usual suspects</a></li>
+        <li><a href="#stop">How to stop an app from using so much</a></li>
+      </ol>
+    </nav>
+
+    <aside class="tip">
+      <p><b>The fastest clue is on your taskbar.</b> A live meter like <a href="__ROOT__">Net Speed Meter</a> tells you <i>that</i> something is using the internet the moment it starts. The tools below tell you <i>what</i>. If the download speed stays up while you're not doing anything, it's time to look.</p>
+    </aside>
+
+    <h2 id="task-manager">1. Right now: Task Manager</h2>
+    <ol class="steps">
+      <li>Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Esc</kbd> to open Task Manager.</li>
+      <li>Open <b>Processes</b>.</li>
+      <li>Click the <b>Network</b> column header to sort by it, so the busiest apps are at the top. If you can't see a Network column, right-click any column header and tick <b>Network</b>.</li>
+      <li>Click the arrow next to an app to see which of its parts is busy, for example a single browser tab.</li>
+    </ol>
+    <p>Task Manager shows network use in <b>Mbps</b> (megabits per second). If your speed meter shows MB/s, the numbers will look about 8 times bigger in Task Manager. In Net Speed Meter, right-click › <b>Units › Bits</b> to make them match. (<a href="__ROOT__blog/mbps-vs-mb-per-second/">Why the units differ</a>.)</p>
+    <p>For the whole connection rather than single apps, the <b>Performance</b> tab shows a live graph for your Wi-Fi or Ethernet adapter with its send and receive speeds.</p>
+
+    <h2 id="resmon">2. In detail: Resource Monitor</h2>
+    <p>Resource Monitor shows every process that touches the network, including Windows' own background services, and the addresses each one talks to.</p>
+    <ol class="steps">
+      <li>Press <kbd>Windows</kbd> + <kbd>R</kbd>, type <code>resmon</code> and press <kbd>Enter</kbd>.</li>
+      <li>Open the <b>Network</b> tab.</li>
+      <li>In <b>Processes with Network Activity</b>, click the <b>Total (B/sec)</b> header to sort. Send and receive are shown separately, in <b>bytes</b> per second.</li>
+      <li>Tick the box next to a process to filter the panels below to it. <b>Network Activity</b> lists the addresses it's exchanging data with, and <b>TCP Connections</b> shows its open connections.</li>
+    </ol>
+    <p>Many Windows services run inside processes called <i>svchost.exe</i>, which Resource Monitor lists with a group name in brackets. To see which service is busy, look at Task Manager's <b>Processes</b> page, where the same services have friendlier names, such as <i>Service Host: Delivery Optimization</i> for Windows updates.</p>
+
+    <h2 id="history">3. Over the last 30 days: Data usage and App history</h2>
+    <p>The live tools only show what's happening now. To find out what ate your data last week, use these:</p>
+    <h3>Settings › Data usage</h3>
+    <ol class="steps">
+      <li>Open <b>Settings › Network &amp; internet › Advanced network settings › Data usage</b>.</li>
+      <li>At the top, choose the network to look at (for example your Wi-Fi, or Ethernet).</li>
+      <li>You'll see the total for the last 30 days and a list of apps, largest first.</li>
+    </ol>
+    <p>This is also where you can set a data limit for a network, which is handy on a mobile hotspot (<a href="__ROOT__blog/save-mobile-data-hotspot-windows-11/">see how</a>).</p>
+    <h3>Task Manager › App history</h3>
+    <p>Task Manager's <b>App history</b> page lists, for the past month, each app's <b>Network</b> use and its <b>Metered network</b> use (data used on connections you've marked as metered). By default it covers Microsoft Store apps; to include all programs, open Task Manager's <b>Settings</b> and turn on <b>Show history for all processes</b>.</p>
+
+    <h2 id="updates">4. Windows updates: Delivery Optimization's activity monitor</h2>
+    <p>Windows Update and the Microsoft Store download through a service called Delivery Optimization (in Task Manager it can show up as <i>Service Host: Delivery Optimization</i>). To see how much it has downloaded and uploaded this month, open <b>Settings › Windows Update › Advanced options › Delivery Optimization › Activity monitor</b>. The same page lets you limit its speed; our <a href="__ROOT__blog/why-is-my-internet-slow-windows-11/#updates">slow internet checklist</a> shows how.</p>
+
+    <h2 id="usual">The usual suspects</h2>
+    <div class="table-wrap">
+      <table class="wide-table">
+        <caption class="sr-only">Common apps that use internet in the background</caption>
+        <thead><tr><th scope="col">What you'll see</th><th scope="col">What it's doing</th></tr></thead>
+        <tbody>
+          <tr><td>Windows Update, Delivery Optimization</td><td>Downloading Windows and Store updates, and possibly sharing pieces of them with other PCs</td></tr>
+          <tr><td>OneDrive, Google Drive, Dropbox, photo backup</td><td>Uploading new or changed files, or downloading files from other devices</td></tr>
+          <tr><td>Your browser</td><td>Video or music in a tab you forgot, auto-playing videos, large downloads</td></tr>
+          <tr><td>Game launchers and app stores</td><td>Downloading game or app updates</td></tr>
+          <tr><td>Antivirus</td><td>Downloading new virus definitions (usually small and short)</td></tr>
+          <tr><td>Video calls and streaming apps</td><td>Using steady upload and download while they're open, even minimised</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="stop">How to stop an app from using so much</h2>
+    <ul>
+      <li><b>Close it or pause it.</b> Most sync apps and launchers can pause from their icon near the clock.</li>
+      <li><b>Stop it from starting with Windows.</b> In Task Manager, open <b>Startup apps</b>, select the app and choose <b>Disable</b>. It will only run when you open it.</li>
+      <li><b>Mark limited connections as metered.</b> On a hotspot or a capped plan, turn on <b>Metered connection</b> for that network. Windows then holds back some automatic update downloads, and OneDrive pauses syncing by default.</li>
+      <li><b>Cap Windows Update.</b> Limit Delivery Optimization's download and upload speed, or turn off <b>Allow downloads from other devices</b>.</li>
+      <li><b>Use the app's own settings.</b> Most launchers and cloud apps can limit their speed or update only when you ask.</li>
+      <li><b>Uninstall what you don't use.</b> <b>Settings › Apps › Installed apps</b>.</li>
+    </ul>
+
+    <section class="related" aria-labelledby="related-h">
+      <h2 id="related-h">Keep reading</h2>
+      <ul>
+        <li><a href="__ROOT__blog/save-mobile-data-hotspot-windows-11/">How to save mobile data on Windows 11 when you use a phone hotspot</a></li>
+        <li><a href="__ROOT__blog/why-is-my-internet-slow-windows-11/">Why is my internet slow on Windows 11? 10 checks that find the cause</a></li>
+        <li><a href="__ROOT__show-internet-speed-on-taskbar-windows-11/">How to show internet speed on the taskbar in Windows 11</a></li>
+      </ul>
+    </section>
+
+    <div class="cta-box">
+      <h2>Know the moment something starts downloading</h2>
+      <p>Net Speed Meter shows live download and upload speed next to the clock. Free and open source.</p>
+      <a class="btn primary" href="__ROOT__download/">Download free for Windows</a>
+    </div>
+  </main>
+
+  <!--#include footer-->
+  <script src="__ROOT__main.js" defer></script>
+</body>
+</html>

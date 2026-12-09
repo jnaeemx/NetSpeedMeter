@@ -153,4 +153,37 @@
     });
   }
   if (document.querySelector("[data-clock]")) { clock(); setInterval(clock, 30000); }
+
+  // 7. Speed and download-time calculator (blog: Mbps vs MB/s) -----------------
+  var calc = document.getElementById("speed-calc");
+  if (calc) {
+    var MiB = 1048576, GiB = 1073741824;
+    var el = function (id) { return document.getElementById(id); };
+    var num = function (v, d) { return Number(v).toLocaleString("en-US", { maximumFractionDigits: d }); };
+    var nice = function (v) { return v >= 100 ? num(v, 0) : v >= 10 ? num(v, 1) : num(v, 2); };
+    var dur = function (sec) {
+      if (!isFinite(sec)) return "forever";
+      if (sec < 60) return num(Math.max(sec, 0.1), 1) + " seconds";
+      if (sec < 3600) return num(sec / 60, 1) + " minutes";
+      if (sec < 86400) return num(sec / 3600, 1) + " hours";
+      return num(sec / 86400, 1) + " days";
+    };
+    var update = function () {
+      var v = Math.max(0, parseFloat(el("calc-speed").value) || 0);
+      var unit = el("calc-unit").value;
+      var bytesPerSec = unit === "mbps" ? v * 1e6 / 8 : unit === "mibs" ? v * MiB : v * 1024;
+      var mbps = bytesPerSec * 8 / 1e6;
+      el("calc-speed-out").textContent = nice(mbps) + " Mbps = " + nice(bytesPerSec / MiB) + " MB/s (" +
+        nice(bytesPerSec / 1e6) + " MB/s if 1 MB = 1,000,000 bytes) = " + num(bytesPerSec / 1024, 0) + " KB/s";
+      var size = Math.max(0, parseFloat(el("calc-size").value) || 0);
+      var bytes = size * (el("calc-size-unit").value === "gb" ? GiB : MiB);
+      el("calc-time-out").textContent = bytesPerSec > 0
+        ? "At " + nice(mbps) + " Mbps, " + num(size, 2) + " " + el("calc-size-unit").value.toUpperCase() +
+          " takes at least " + dur(bytes / bytesPerSec) + "."
+        : "Enter a speed above 0.";
+    };
+    calc.addEventListener("input", update);
+    calc.addEventListener("change", update);
+    update();
+  }
 })();

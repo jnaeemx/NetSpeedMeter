@@ -5,10 +5,16 @@
 - fills in placeholders: __SITE_URL__, __ROOT__ (relative path to the site root),
   __REPO__, __VERSION__, __VERSION_FULL__, __DATE__, __RELEASE_DATE__ (ISO),
   __RELEASE_DATE_TEXT__ (e.g. December 9, 2026), __SETUP_URL__, __PORTABLE_URL__,
-  __SETUP_SIZE__ (e.g. 398 KB), __DONATE_URL__, __DONATE_LABEL__, __DONATE_STATE__
+  __SETUP_SIZE__ (e.g. 398 KB), __DONATE_URL__, __DONATE_LABEL__, __DONATE_STATE__,
+  __PAGE_UPDATED__ / __PAGE_UPDATED_TEXT__ (when this page last changed, from git)
+- lists that need every page, filled in last: __PAGE_LIST__ (site map page),
+  __BLOG_LIST__ (blog page), __BLOG_LATEST__ (home page), __BLOG_LLMS__ (llms.txt).
+  A page is a blog post when it has <meta property="article:published_time">.
 - reads website/site.json (donation link, IndexNow key)
 - turns the newest CHANGELOG.md section into HTML for "What's new"
-- writes sitemap.xml with every page
+- writes sitemap.xml with every page (with the date each page last changed,
+  from git, and its pictures), shown as a readable table in browsers by
+  sitemap.xsl, and fills the list of pages on the visible site map page
 
 The installer size comes from the NSM_SETUP_BYTES environment variable (the
 Website workflow reads it from the latest GitHub release), else from dist/.
@@ -22,6 +28,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 from datetime import datetime, timezone
 
@@ -47,6 +54,54 @@ def setup_size():
         p = os.path.join(ROOT, "dist", "NetSpeedMeter-Setup.exe")
         n = str(os.path.getsize(p)) if os.path.exists(p) else ""
     return "%d KB" % round(int(n) / 1024) if n.isdigit() and int(n) > 0 else "about 400 KB"
+
+
+def git_date(*paths):
+    """Newest commit date (YYYY-MM-DD) that touched any of the paths, or None."""
+    dates = []
+    for path in paths:
+        try:
+            out = subprocess.run(["git", "log", "-1", "--format=%cs", "--", path], cwd=ROOT,
+                                 capture_output=True, text=True, timeout=30).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            out = ""
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", out):
+            dates.append(out)
+    return max(dates) if dates else None
+
+
+def date_text(iso):
+    y, mo, d = (int(x) for x in iso.split("-"))
+    return "%s %d, %d" % (MONTHS[mo - 1], d, y)
+
+
+def page_list_html(pages, root):
+    """<ul> of every page, for the visible site map page."""
+    items = []
+    for pg in sorted(pages, key=lambda p: (len(p["url"]), p["url"])):
+        items.append('<li><a href="%s">%s</a><p>%s</p></li>'
+                     % (html.escape(root + pg["path"]), html.escape(pg["name"]), html.escape(pg["description"])))
+    return '<ul class="sitemap-pages">\n' + "\n".join(items) + "\n</ul>"
+
+
+def blog_cards_html(posts, root, limit=None, heading="h2"):
+    """Cards for blog posts, newest first."""
+    cards = []
+    for post in posts[:limit]:
+        img = ""
+        if post["cover"]:
+            img = ('<img src="%s" width="600" height="315" alt="" loading="lazy" decoding="async">'
+                   % html.escape(root + post["cover"]))
+        cards.append(
+            '<article class="post-card">\n  <a href="%s">%s\n    <%s>%s</%s>\n  </a>\n'
+            '  <p>%s</p>\n  <p class="post-meta"><time datetime="%s">%s</time></p>\n</article>'
+            % (html.escape(root + post["path"]), img, heading, html.escape(post["title"]), heading,
+               html.escape(post["description"]), post["published"], date_text(post["published"])))
+    return '<div class="post-grid">\n' + "\n".join(cards) + "\n</div>"
+
+
+def blog_llms(posts, site):
+    return "\n".join("- [%s](%s/%s): %s" % (p["title"], site, p["path"], p["description"]) for p in posts)
 
 
 def plain(fragment):
@@ -127,8 +182,7 @@ def main():
     display = "%s.%s" % (major, minor) if patch == "0" else version   # v1.2, v1.2.1
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     released = release_date(version, today)
-    y, mo, d = (int(x) for x in released.split("-"))
-    released_text = "%s %d, %d" % (MONTHS[mo - 1], d, y)
+    released_text = date_text(released)
     download = "https://github.com/%s/releases/latest/download/" % repo
     cfg = site_settings()
 
@@ -141,7 +195,8 @@ def main():
     shutil.rmtree(OUT, ignore_errors=True)
     shutil.copytree(SRC, OUT, ignore=shutil.ignore_patterns("_partials", "site.json"))
 
-    pages = []
+    pages, posts, deferred = [], [], []
+    shared = [os.path.join("website", "_partials"), os.path.join("website", "site.json")]
     for dirpath, _, files in os.walk(OUT):
         for f in files:
             path = os.path.join(dirpath, f)
@@ -150,9 +205,21 @@ def main():
             rel_dir = os.path.relpath(dirpath, OUT)
             depth = 0 if rel_dir == "." else rel_dir.count(os.sep) + 1
             s = open(path, encoding="utf-8").read()
+            src = os.path.join("website", os.path.relpath(path, OUT))
+            published = re.search(r'<meta property="article:published_time" content="(\d{4}-\d{2}-\d{2})">', s)
+            dates = [d for d in (git_date(src), published.group(1) if published else None) if d]
+            updated = max(dates) if dates else today
+            own_image = 'property="og:image"' in s       # a page with its own share picture
             s = re.sub(r"<!--#include (\w+)-->", lambda m: partials[m.group(1)], s)
+            s = re.sub(r"<!--og-default-->\n?(.*?)<!--/og-default-->\n?",
+                       "" if own_image else r"\1", s, flags=re.S)
             root = "./" if depth == 0 else "../" * depth
             values = {
+                # blog posts: " Updated <date>." when changed after publishing, else nothing
+                "__PAGE_UPDATED_NOTE__": (' Updated <time datetime="%s">%s</time>.' % (updated, date_text(updated))
+                                          if published and updated > published.group(1) else ""),
+                "__PAGE_UPDATED_TEXT__": date_text(updated),
+                "__PAGE_UPDATED__": updated,
                 # the Donate buttons point to the support section until a link is set
                 "__DONATE_URL__": cfg["donate"] or root + "#support",
                 "__DONATE_LABEL__": "Donate" if cfg["donate"] else "Donate (link coming soon)",
@@ -173,28 +240,78 @@ def main():
                 s = s.replace(k, v)
             if "__FAQ_ITEMS__" in s:
                 s = s.replace("__FAQ_ITEMS__", faq_items(s))
+            if f == "index.html" and "noindex" not in s:
+                url_path = "" if rel_dir == "." else rel_dir.replace(os.sep, "/") + "/"
+                title = re.search(r"<title>(.*?)</title>", s, re.S)
+                desc = re.search(r'<meta name="description" content="([^"]*)"', s)
+                imgs = []
+                main = re.search(r"<main[^>]*>(.*?)</main>", s, re.S)   # pictures in the content, not the header
+                for src_img in re.findall(r'<img[^>]+src="([^"]+)"', main.group(1) if main else ""):
+                    rel_img = os.path.normpath(os.path.join(url_path, src_img)).replace(os.sep, "/")
+                    if not rel_img.startswith("..") and site + "/" + rel_img not in imgs:
+                        imgs.append(site + "/" + rel_img)
+                pages.append({
+                    "url": site + "/" + url_path,
+                    "path": url_path,
+                    "name": plain(title.group(1)) if title else url_path,
+                    "description": html.unescape(desc.group(1)) if desc else "",
+                    # a page changes when its file, the shared header/footer or the release changes
+                    "lastmod": max(d for d in (git_date(src, *shared), released, updated) if d),
+                    "images": imgs,
+                })
+                if published:
+                    og_title = re.search(r'<meta property="og:title" content="([^"]*)"', s)
+                    og_image = re.search(r'<meta property="og:image" content="' + re.escape(site) + r'/(blog/[^"]+)"', s)
+                    posts.append({
+                        "path": url_path,
+                        "title": html.unescape(og_title.group(1)) if og_title else pages[-1]["name"],
+                        "description": pages[-1]["description"],
+                        "published": published.group(1),
+                        "cover": og_image.group(1) if og_image else "",
+                    })
+            if re.search(r"__(PAGE_LIST|BLOG_LIST|BLOG_LATEST|BLOG_LLMS)__", s):   # filled in last
+                deferred.append((path, s, root))
+                continue
             left = re.findall(r"__[A-Z_]{3,}__|<!--#include", s)
             if left:
                 sys.exit("error: %s still has %s" % (os.path.relpath(path, OUT), sorted(set(left))))
             open(path, "w", encoding="utf-8").write(s)
-            if f == "index.html" and "noindex" not in s:
-                url = site + "/" + ("" if rel_dir == "." else rel_dir.replace(os.sep, "/") + "/")
-                pages.append(url)
+
+    posts.sort(key=lambda p: (p["published"], p["path"]), reverse=True)
+    for path, s, root in deferred:
+        s = s.replace("__PAGE_LIST__", page_list_html(pages, root))
+        s = s.replace("__BLOG_LIST__", blog_cards_html(posts, root))
+        s = s.replace("__BLOG_LATEST__", blog_cards_html(posts, root, 3, "h3"))
+        s = s.replace("__BLOG_LLMS__", blog_llms(posts, site))
+        left = re.findall(r"__[A-Z_]{3,}__|<!--#include", s)
+        if left:
+            sys.exit("error: %s still has %s" % (os.path.relpath(path, OUT), sorted(set(left))))
+        open(path, "w", encoding="utf-8").write(s)
 
     if cfg["indexnow"]:   # IndexNow ownership file: <key>.txt containing the key
         with open(os.path.join(OUT, cfg["indexnow"] + ".txt"), "w", encoding="utf-8") as fh:
             fh.write(cfg["indexnow"])
 
-    priority = {site + "/": "1.0", site + "/download/": "0.9"}
-    items = "".join(
-        "  <url><loc>%s</loc><lastmod>%s</lastmod><priority>%s</priority></url>\n"
-        % (u, today, priority.get(u, "0.6" if "privacy" not in u else "0.3"))
-        for u in sorted(pages, key=lambda u: (len(u), u))
-    )
+    # sitemap.xml for Google Search Console, Bing Webmaster Tools and IndexNow
+    priority = {"": "1.0", "download/": "0.9", "show-internet-speed-on-taskbar-windows-11/": "0.8",
+                "privacy/": "0.3", "sitemap/": "0.3"}
+    items = []
+    for pg in sorted(pages, key=lambda p: (len(p["url"]), p["url"])):
+        path = pg["url"][len(site) + 1:]
+        entry = ["  <url>", "    <loc>%s</loc>" % html.escape(pg["url"]),
+                 "    <lastmod>%s</lastmod>" % pg["lastmod"],
+                 "    <priority>%s</priority>" % priority.get(path, "0.6")]
+        for img in pg["images"]:
+            entry.append("    <image:image><image:loc>%s</image:loc></image:image>" % html.escape(img))
+        entry.append("  </url>")
+        items.append("\n".join(entry))
     with open(os.path.join(OUT, "sitemap.xml"), "w", encoding="utf-8") as fh:
         fh.write('<?xml version="1.0" encoding="UTF-8"?>\n'
-                 '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + items + "</urlset>\n")
-    print("website ready in _site/ for %s (%d pages)" % (site, len(pages)))
+                 '<?xml-stylesheet type="text/xsl" href="sitemap.xsl"?>\n'
+                 '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n'
+                 '        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n'
+                 + "\n".join(items) + "\n</urlset>\n")
+    print("website ready in _site/ for %s (%d pages in sitemap.xml)" % (site, len(pages)))
 
 
 if __name__ == "__main__":
