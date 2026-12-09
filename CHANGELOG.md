@@ -9,6 +9,15 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+### Added
+- The installer now shows the Net Speed Meter logo on its welcome and finish pages and in the corner of every step, and names the developer, Sk Md Jannatul Naeem, at the bottom.
+- The website has a sharp logo favicon (SVG) on every page, and shows the logo on the home page, the download page, the footer and the "page not found" page.
+- Release builds can now be code-signed with a certificate in the developer's own name, so Windows shows **Publisher: Sk Md Jannatul Naeem** instead of *Unknown Publisher*. This turns on by itself once the certificate is set up (see docs/WINDOWS-WARNINGS.md).
+
+### Changed
+- "You have the latest version" now shows the app's logo.
+- Help on the website and in the release notes now also explains Windows' *Unknown Publisher* prompt.
+
 ## [1.3.0] - 2026-12-09
 
 ### Changed

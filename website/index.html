@@ -23,7 +23,8 @@
         "name": "Net Speed Meter",
         "description": "Free, open-source internet speed meter for Windows 11 and 10 that shows live download and upload speed in a small always-on-top widget or on the taskbar.",
         "url": "__SITE_URL__/",
-        "image": "__SITE_URL__/og-image.png",
+        "image": ["__SITE_URL__/icon-512.png", "__SITE_URL__/og-image.png"],
+        "thumbnailUrl": "__SITE_URL__/icon-512.png",
         "screenshot": "__SITE_URL__/og-image.png",
         "applicationCategory": "UtilitiesApplication",
         "applicationSubCategory": "Network monitor",
@@ -68,6 +69,8 @@
             "acceptedAnswer": { "@type": "Answer", "text": "No. A speed test measures the maximum speed of your connection by downloading test data. Net Speed Meter shows how fast data is actually moving right now, using your PC's own network counters, so it uses no extra internet data." } },
           { "@type": "Question", "name": "Why does Windows show \"Windows protected your PC\"?",
             "acceptedAnswer": { "@type": "Answer", "text": "Microsoft Defender SmartScreen shows this for new apps it does not recognise yet. It does not mean a problem was found. Click More info, then Run anyway. Every release is built automatically from the public source code on GitHub." } },
+          { "@type": "Question", "name": "Why does Windows say \"Unknown Publisher\"?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Windows shows a publisher name only for code-signed files, and Net Speed Meter is not code-signed yet. Click Run. The app is made by Sk Md Jannatul Naeem and built automatically from its public source code on GitHub; each release lists SHA-256 checksums so you can check your download." } },
           { "@type": "Question", "name": "Does Net Speed Meter collect my data?",
             "acceptedAnswer": { "@type": "Answer", "text": "No. It reads network counters on your PC and sends nothing anywhere. It only contacts GitHub to check for and download updates, which you can turn off." } },
           { "@type": "Question", "name": "How do I update Net Speed Meter?",
@@ -87,6 +90,7 @@
     <section class="hero">
       <div class="wrap hero-grid">
         <div>
+          <img class="hero-logo" src="__ROOT__logo.svg" width="84" height="84" alt="Net Speed Meter logo">
           <p class="eyebrow">Free &amp; open source · Windows 11 and 10</p>
           <h1>Net Speed Meter: a free internet speed meter for Windows 11</h1>
           <p class="lead">See your live <strong class="dl">download ↓</strong> and <strong class="ul">upload ↑</strong> speed at a glance, in a tiny widget that sits on your taskbar or anywhere on your screen.</p>
@@ -232,7 +236,7 @@
           </div>
         </div>
         <div class="note">
-          <p><b>Seeing "Windows protected your PC"?</b> Windows shows this for new apps it doesn't recognise yet; it doesn't mean anything was found. Click <b>More info</b> › <b>Run anyway</b>. Every release is built automatically from the <a href="https://github.com/__REPO__">public source code</a>, with <a href="https://github.com/__REPO__/releases/latest">checksums</a> to verify your download.</p>
+          <p><b>Seeing "Windows protected your PC" or "Unknown Publisher"?</b> Windows shows these for new apps that are not code-signed yet; they don't mean anything was found. Click <b>More info</b> › <b>Run anyway</b>, or <b>Run</b>. Every release is built automatically from the <a href="https://github.com/__REPO__">public source code</a>, with <a href="https://github.com/__REPO__/releases/latest">checksums</a> to verify your download.</p>
         </div>
       </div>
     </section>
@@ -254,6 +258,7 @@
           <details><summary>Does Net Speed Meter work on Windows 10?</summary><p>Yes. It works on 64-bit Windows 11 and Windows 10.</p></details>
           <details><summary>Is Net Speed Meter a speed test?</summary><p>No. A speed test measures the maximum speed of your connection by downloading test data. Net Speed Meter shows how fast data is actually moving right now, using your PC's own network counters, so it uses no extra internet data.</p></details>
           <details><summary>Why does Windows show "Windows protected your PC"?</summary><p>Microsoft Defender SmartScreen shows this for new apps it does not recognise yet. It does not mean a problem was found. Click <b>More info</b>, then <b>Run anyway</b>. Every release is built automatically from the public source code on GitHub.</p></details>
+          <details><summary>Why does Windows say "Unknown Publisher"?</summary><p>Windows shows a publisher name only for code-signed files, and Net Speed Meter is not code-signed yet. Click <b>Run</b>. The app is made by Sk Md Jannatul Naeem and built automatically from its public source code on GitHub; each release lists SHA-256 checksums so you can check your download.</p></details>
           <details><summary>Does Net Speed Meter collect my data?</summary><p>No. It reads network counters on your PC and sends nothing anywhere. It only contacts GitHub to check for and download updates, which you can turn off. See the <a href="__ROOT__privacy/">privacy policy</a>.</p></details>
           <details><summary>How do I update Net Speed Meter?</summary><p>You don't need to: it checks for new versions once a day and installs them by itself, keeping your settings. To update right away, right-click the widget › <b>Updates › Check for updates now</b>. Every download is checked for integrity before it's installed.</p></details>
           <details><summary>How do I uninstall Net Speed Meter?</summary><p>Open <b>Settings › Apps › Installed apps</b>, find Net Speed Meter and choose <b>Uninstall</b>. It removes the app, its settings and its startup entry.</p></details>
@@ -262,7 +267,7 @@
     </section>
 
     <section class="wrap section author">
-      <img src="__ROOT__icon-192.png" width="72" height="72" alt="Net Speed Meter icon" loading="lazy">
+      <img src="__ROOT__logo.svg" width="72" height="72" alt="Net Speed Meter logo" loading="lazy">
       <div>
         <h2>Made by Sk Md Jannatul Naeem</h2>
         <p>Net Speed Meter is an open-source project by <a href="https://github.com/jnaeemx" rel="author">Sk Md Jannatul Naeem</a>. Ideas, bug reports and contributions are welcome on <a href="https://github.com/__REPO__/issues">GitHub</a>. If you like it, give it a ⭐ <a href="https://github.com/__REPO__">star on GitHub</a>. It helps others find it.</p>

@@ -1089,8 +1089,18 @@ static void OnUpdateResult(HWND hwnd, WPARAM result, BOOL manual)
             fmtw(text, ARRAYSIZE(text), L"You have the latest version (%ls).", APP_VERSION);
         else
             fmtw(text, ARRAYSIZE(text), L"Could not check for updates right now. Please check your internet connection, or try again later.");
-        MessageBoxW(hwnd, text, APP_NAME, MB_OK | (result == UPDATE_NONE ? MB_ICONINFORMATION : MB_ICONWARNING) |
-                    MB_TOPMOST | MB_SETFOREGROUND);
+        if (result == UPDATE_NONE) {
+            MSGBOXPARAMSW p = { sizeof(p) };               /* good news: show the app's own logo */
+            p.hwndOwner = hwnd;
+            p.hInstance = g_inst;
+            p.lpszCaption = APP_NAME;
+            p.lpszText = text;
+            p.lpszIcon = MAKEINTRESOURCEW(IDI_APP);
+            p.dwStyle = MB_OK | MB_USERICON | MB_TOPMOST | MB_SETFOREGROUND;
+            MessageBoxIndirectW(&p);
+        } else {
+            MessageBoxW(hwnd, text, APP_NAME, MB_OK | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND);
+        }
     }
 }
 

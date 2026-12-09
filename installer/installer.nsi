@@ -51,7 +51,7 @@ Name "${APP_NAME} v${DISPLAY_VERSION}"
 OutFile "${OUTFILE}"
 InstallDir "$LOCALAPPDATA\Programs\NetSpeedMeter"
 InstallDirRegKey HKCU "${SETTINGS_KEY}" "InstallDir"
-BrandingText "${APP_NAME} v${DISPLAY_VERSION}"
+BrandingText "${APP_NAME} v${DISPLAY_VERSION} by ${PUBLISHER}"
 ShowInstDetails show
 ShowUninstDetails show
 
@@ -63,6 +63,11 @@ Var IsUpgrade
 ; ---------------------------------------------------------------------------
 !define MUI_ICON   "${ROOT}/assets/app.ico"
 !define MUI_UNICON "${ROOT}/assets/app.ico"
+; Branded pictures (made by assets/make_installer_images.py)
+!define MUI_WELCOMEFINISHPAGE_BITMAP   "${ROOT}/installer/welcome.bmp"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP         "${ROOT}/installer/header.bmp"
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_SMALLDESC
 !define MUI_WELCOMEPAGE_TEXT "This will install ${APP_NAME} v${DISPLAY_VERSION} by ${PUBLISHER} on your computer.$\r$\n$\r$\n${APP_NAME} shows your live download and upload speed in a small widget that stays on top of your screen.$\r$\n$\r$\nNo administrator rights are needed. Click Next to continue."

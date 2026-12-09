@@ -32,14 +32,23 @@ $CHANGES
 
 EOF
 
-if [ "${SIGNED:-false}" = "true" ]; then
+# SIGNED: sslcom = own certificate, signpath (or true) = SignPath Foundation, anything else = unsigned
+case "${SIGNED:-none}" in
+sslcom)
+    cat <<'EOF'
+These files are code-signed by **Sk Md Jannatul Naeem**: Windows shows *Publisher: Sk Md Jannatul Naeem*.
+EOF
+    ;;
+signpath|true)
     cat <<'EOF'
 These files are code-signed. Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 EOF
-else
+    ;;
+*)
     REPO_URL="https://github.com/${GITHUB_REPOSITORY:-jnaeemx/NetSpeedMeter}"
     cat <<EOF
 > **Windows may show "Windows protected your PC".** These files are not code-signed yet, so Windows doesn't recognise them.
-> Click **More info**, then **Run anyway**. Every file here is built automatically from this repository's public source code by GitHub Actions. See [why Windows warns]($REPO_URL/blob/main/docs/WINDOWS-WARNINGS.md).
+> Click **More info**, then **Run anyway**. If it says **Unknown Publisher**, click **Run**. Every file here is built automatically from this repository's public source code by GitHub Actions. See [why Windows warns]($REPO_URL/blob/main/docs/WINDOWS-WARNINGS.md).
 EOF
-fi
+    ;;
+esac

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon-256.png" width="96" alt="Net Speed Meter icon">
+  <img src="assets/logo.svg" width="112" alt="Net Speed Meter logo">
 </p>
 
 <h1 align="center">Net Speed Meter</h1>
@@ -60,9 +60,9 @@ Older versions and release notes: [all releases](https://github.com/jnaeemx/NetS
 
 To uninstall: **Settings › Apps › Installed apps › Net Speed Meter › Uninstall**.
 
-### "Windows protected your PC"?
+### "Windows protected your PC" or "Unknown Publisher"?
 
-New apps that are not yet code-signed get this warning from Microsoft Defender SmartScreen. It does not mean anything was found in the file. Click **More info**, then **Run anyway**.
+New apps that are not yet code-signed get these warnings from Windows. They do not mean anything was found in the file. On *Windows protected your PC*, click **More info**, then **Run anyway**; on *Open File – Security Warning (Unknown Publisher)*, click **Run**.
 Every release is built automatically from the public source code in this repository by GitHub Actions, and each release lists SHA-256 checksums. More: [docs/WINDOWS-WARNINGS.md](docs/WINDOWS-WARNINGS.md).
 
 ## How to use
@@ -125,10 +125,11 @@ Maintainers: first-time setup is in [docs/GETTING-STARTED.md](docs/GETTING-START
 ## Code signing policy
 
 Windows releases are built only by GitHub Actions from this public repository.
-This project intends to sign them through the [SignPath Foundation](https://signpath.org) open-source program; until it is accepted, releases are unsigned.
+Releases are not code-signed yet, so Windows shows *Unknown Publisher*. The release workflow signs them automatically once a certificate issued to Sk Md Jannatul Naeem (or a free [SignPath Foundation](https://signpath.org) certificate) is set up; see [why Windows warns](docs/WINDOWS-WARNINGS.md).
 Team roles, approvals and the privacy statement are in the full [code signing policy](docs/CODE_SIGNING_POLICY.md).
 
-<!-- After SignPath Foundation accepts the project, replace the two lines above with:
+<!-- When releases are signed, replace the first line above with one of:
+Releases are code-signed by Sk Md Jannatul Naeem.
 Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 -->
 

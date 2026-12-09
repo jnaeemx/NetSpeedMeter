@@ -9,8 +9,8 @@
 #        current = use the number already in the VERSION file
 #
 # The workflow sets the new number in VERSION and CHANGELOG.md, builds and tests the app,
-# signs it when SignPath is set up (optional, free for open source), publishes the GitHub
-# release and refreshes the website. Apps with update checks on find the new version
+# signs it when a code-signing certificate is set up (optional, see docs/WINDOWS-WARNINGS.md),
+# publishes the GitHub release and refreshes the website. Apps with update checks on find the new version
 # within a day, or at once with Updates > Check for updates now.
 name: Release
 
@@ -40,8 +40,11 @@ jobs:
     name: Build, sign and publish
     runs-on: ubuntu-24.04
     env:
-      # Signing turns on by itself once this secret exists (see docs/WINDOWS-WARNINGS.md).
-      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+      # Code signing turns on by itself once its secrets exist (see docs/WINDOWS-WARNINGS.md):
+      #   sslcom   = your own certificate from SSL.com (eSigner). Windows shows "Publisher: <your name>".
+      #   signpath = free SignPath Foundation certificate for open source ("SignPath Foundation").
+      #   none     = unsigned.
+      SIGNER: ${{ secrets.ES_USERNAME != '' && 'sslcom' || (secrets.SIGNPATH_API_TOKEN != '' && 'signpath' || 'none') }}
     steps:
       - name: Check out the code
         uses: actions/checkout@v7
@@ -113,9 +116,24 @@ jobs:
         run: bash scripts/build.sh exe
 
       # ---- Optional code signing, step 1 of 2: the app itself ---------------
+      - name: Sign app (SSL.com eSigner)
+        if: env.SIGNER == 'sslcom'
+        uses: sslcom/esigner-codesign@cf5f6c1d38ad10f47e3ed9aca873f429b1a8d85b # v1.3.2
+        with:
+          command: sign
+          username: ${{ secrets.ES_USERNAME }}
+          password: ${{ secrets.ES_PASSWORD }}
+          credential_id: ${{ secrets.ES_CREDENTIAL_ID }}
+          totp_secret: ${{ secrets.ES_TOTP_SECRET }}
+          file_path: ${{ github.workspace }}/build/NetSpeedMeter.exe
+          output_path: ${{ github.workspace }}/signed/exe
+          environment_name: PROD
+          malware_block: false
+          clean_logs: true
+
       - name: Upload app for signing
         id: upload-exe
-        if: env.SIGNPATH_API_TOKEN != ''
+        if: env.SIGNER == 'signpath'
         uses: actions/upload-artifact@v7
         with:
           name: unsigned-exe
@@ -123,7 +141,7 @@ jobs:
           if-no-files-found: error
 
       - name: Sign app (SignPath)
-        if: env.SIGNPATH_API_TOKEN != ''
+        if: env.SIGNER == 'signpath'
         uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -136,7 +154,7 @@ jobs:
           output-artifact-directory: signed/exe
 
       - name: Use the signed app
-        if: env.SIGNPATH_API_TOKEN != ''
+        if: env.SIGNER != 'none'
         run: cp signed/exe/NetSpeedMeter.exe build/NetSpeedMeter.exe
 
       - name: Build installer and portable files
@@ -145,9 +163,24 @@ jobs:
           bash scripts/build.sh portable build/NetSpeedMeter.exe
 
       # ---- Optional code signing, step 2 of 2: the installer -----------------
+      - name: Sign installer (SSL.com eSigner)
+        if: env.SIGNER == 'sslcom'
+        uses: sslcom/esigner-codesign@cf5f6c1d38ad10f47e3ed9aca873f429b1a8d85b # v1.3.2
+        with:
+          command: sign
+          username: ${{ secrets.ES_USERNAME }}
+          password: ${{ secrets.ES_PASSWORD }}
+          credential_id: ${{ secrets.ES_CREDENTIAL_ID }}
+          totp_secret: ${{ secrets.ES_TOTP_SECRET }}
+          file_path: ${{ github.workspace }}/dist/NetSpeedMeter-Setup.exe
+          output_path: ${{ github.workspace }}/signed/setup
+          environment_name: PROD
+          malware_block: false
+          clean_logs: true
+
       - name: Upload installer for signing
         id: upload-setup
-        if: env.SIGNPATH_API_TOKEN != ''
+        if: env.SIGNER == 'signpath'
         uses: actions/upload-artifact@v7
         with:
           name: unsigned-setup
@@ -155,7 +188,7 @@ jobs:
           if-no-files-found: error
 
       - name: Sign installer (SignPath)
-        if: env.SIGNPATH_API_TOKEN != ''
+        if: env.SIGNER == 'signpath'
         uses: signpath/github-action-submit-signing-request@v3
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
@@ -168,8 +201,24 @@ jobs:
           output-artifact-directory: signed/setup
 
       - name: Use the signed installer
-        if: env.SIGNPATH_API_TOKEN != ''
+        if: env.SIGNER != 'none'
         run: cp signed/setup/NetSpeedMeter-Setup.exe dist/NetSpeedMeter-Setup.exe
+
+      - name: Check the signatures
+        if: env.SIGNER != 'none'
+        run: |
+          sudo apt-get install -y --no-install-recommends osslsigncode >/dev/null
+          for f in build/NetSpeedMeter.exe dist/NetSpeedMeter-Setup.exe; do
+            out="$(osslsigncode verify -in "$f" 2>&1 || true)"
+            if ! grep -q "Signer's certificate" <<< "$out"; then
+              echo "$out"
+              echo "::error::$f is not signed."
+              exit 1
+            fi
+            echo "$f is signed by: $(grep -m1 -A4 "Signer's certificate" <<< "$out" | grep -m1 -o 'Subject:.*' || echo '(see log)')"
+          done
+          (cd dist && unzip -o -q NetSpeedMeter-Portable.zip NetSpeedMeter.exe -d "$RUNNER_TEMP/zipcheck")
+          cmp build/NetSpeedMeter.exe "$RUNNER_TEMP/zipcheck/NetSpeedMeter.exe" && echo "The portable zip has the signed app."
 
       # ---- Publish -----------------------------------------------------------
       - name: Checksums
@@ -185,7 +234,7 @@ jobs:
 
       - name: Write release notes
         env:
-          SIGNED: ${{ env.SIGNPATH_API_TOKEN != '' }}
+          SIGNED: ${{ env.SIGNER }}
         run: bash scripts/release-notes.sh "${{ steps.version.outputs.version }}" > "$RUNNER_TEMP/notes.md"
 
       - name: Publish the GitHub release

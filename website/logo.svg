@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="t">
+  <title id="t">Net Speed Meter</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.33" y2="1">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#0f173e"/>
+    </linearGradient>
+    <radialGradient id="shine" cx="0.5" cy="0" r="0.75">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.22"/>
+      <stop offset="0.55" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="15" y="15" width="226" height="226" rx="58" fill="url(#bg)"/>
+  <rect x="15" y="15" width="226" height="226" rx="58" fill="url(#shine)"/>
+  <rect x="16.5" y="16.5" width="223" height="223" rx="57" fill="none" stroke="#fff" stroke-opacity="0.16" stroke-width="3"/>
+  <!-- download: green arrow pointing down -->
+  <g fill="#34d399">
+    <rect x="75" y="60" width="32" height="102"/>
+    <circle cx="91" cy="60" r="16"/>
+    <path d="M50 160 H132 L91 214 Z"/>
+  </g>
+  <!-- upload: orange arrow pointing up -->
+  <g fill="#fb923c">
+    <path d="M165 42 L206 96 H124 Z"/>
+    <rect x="149" y="94" width="32" height="102"/>
+    <circle cx="165" cy="196" r="16"/>
+  </g>
+</svg>

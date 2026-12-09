@@ -1,6 +1,6 @@
 # Code signing policy
 
-Free code signing for Windows releases is provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org) *(applies once the project is accepted into the SignPath Foundation program; until then releases are unsigned)*.
+Windows releases are signed either with a code-signing certificate issued to the project owner, **Sk Md Jannatul Naeem** (Windows then shows him as the publisher), or with free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org). *Until one of these is set up, releases are unsigned.* Each release's notes say how its files are signed.
 
 ## What is signed
 
@@ -20,16 +20,16 @@ The project has no third-party code: it uses only the C runtime and Windows syst
 | --- | --- | --- |
 | Committers (authors) | Sk Md Jannatul Naeem (project owner) | May change the source code directly |
 | Reviewers | Sk Md Jannatul Naeem (project owner) | Review every pull request from outside contributors before it is merged |
-| Approvers | Sk Md Jannatul Naeem (project owner) | Approve each signing request in SignPath |
+| Approvers | Sk Md Jannatul Naeem (project owner) | Start each release; approve each signing request in SignPath |
 
-All members use multi-factor authentication for GitHub and SignPath.
+All members use multi-factor authentication for GitHub, SignPath and the certificate provider. Signing credentials are kept only in GitHub's encrypted Actions secrets and are never stored in the repository.
 
 ## Release process
 
 1. A maintainer runs the **Release** workflow (see [RELEASING.md](RELEASING.md)).
-2. The workflow builds the app from the current commit of `main`, then submits it to SignPath.
-3. An approver checks that the signing request comes from the expected workflow run and version, then approves it.
-4. The workflow builds the installer around the signed app, submits the installer, and after approval publishes the release with SHA-256 checksums and a build provenance attestation.
+2. The workflow builds the app from the current commit of `main` and signs it (with SignPath, an approver first checks that the request comes from the expected workflow run and version).
+3. The workflow builds the installer and the portable zip around the signed app, signs the installer, and checks both signatures.
+4. It publishes the release with SHA-256 checksums and a build provenance attestation.
 
 ## Privacy
 
