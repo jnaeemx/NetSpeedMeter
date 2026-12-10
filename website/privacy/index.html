@@ -32,7 +32,7 @@
         <li>Once a second it reads the byte counters of your network adapters through Windows to calculate the speed. This stays in memory on your PC.</li>
         <li>It saves its own settings (position, size, theme and so on) in your Windows user registry, under <code>HKEY_CURRENT_USER\Software\NetSpeedMeter</code>.</li>
         <li>If "Start with Windows" is on, it adds one startup entry for your user account.</li>
-        <li>If you turn on <b>Data usage</b> (it's off unless you do), it keeps a daily total of bytes downloaded and uploaded in a small file on your PC, <code>%LOCALAPPDATA%\NetSpeedMeter\usage.csv</code>. It holds dates and byte counts only: no websites, apps or addresses. It is never sent anywhere. <b>Data usage › Clear history</b> deletes it, and so does uninstalling.</li>
+        <li>To show <b>Data usage</b>, it reads the totals Windows itself keeps for each network (the ones in Windows Settings under Data usage): bytes downloaded and uploaded per day, and network names. It keeps them in memory only, and never saves or sends them.</li>
       </ul>
       </section>
       <section class="post-box" aria-labelledby="updates">

@@ -98,12 +98,11 @@ function Check-UsageWindow([IntPtr] $widget, [string] $name, [int[]] $barColor) 
     $u = [Win]::Find('NetSpeedMeterUsage')
     if ($u -eq [IntPtr]::Zero -or -not [Win]::IsWindowVisible($u)) { Fail "$name - the Data usage window did not open."; return }
     $c = Get-Rect $u -Client
-    Note "$name - Data usage window: $($c.Right) x $($c.Bottom) px (DPI $([Win]::GetDpiForWindow($u)))."
     $bmp = [Win]::Capture($u)
     $bmp.Save((Join-Path $Out "$name-data-usage.png"), [System.Drawing.Imaging.ImageFormat]::Png)
     $bars = [Win]::CountColor($bmp, $barColor[0], $barColor[1], $barColor[2], 3)
+    Note "$name - Data usage window $($c.Right) x $($c.Bottom) px (DPI $([Win]::GetDpiForWindow($u))), chart: $bars bar pixels."
     if ($script:expectBars -and $bars -lt 20) { Fail "$name - the chart shows no bars although Windows recorded data use." }
-    else { Note "$name - chart: $bars bar pixels." }
     [Win]::PostMessage($u, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     Start-Sleep -Milliseconds 500
 }

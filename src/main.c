@@ -1146,7 +1146,7 @@ static void UsagePaint(HWND hwnd)
     y += US(32);
     if (g_usageState == USAGE_READ)
         DrawTextAt(dc, g_uFontSmall, muted, pad, y,
-                   L"From Windows' own records for this PC, as in Settings \x203A Network & internet \x203A Data usage.",
+                   L"From Windows' own data usage records for this PC, the same ones Windows Settings shows.",
                    TA_LEFT);
     else if (g_usageState == USAGE_UNREAD)
         DrawTextAt(dc, g_uFontSmall, muted, pad, y, L"Reading Windows' data usage records\x2026", TA_LEFT);
@@ -1155,12 +1155,12 @@ static void UsagePaint(HWND hwnd)
         HRESULT h = g_usageHr;
         if (h == E_NOTIMPL || h == REGDB_E_CLASSNOTREG || h == HRESULT_FROM_WIN32(ERROR_SERVICE_DISABLED) ||
             h == HRESULT_FROM_WIN32(ERROR_SERVICE_DOES_NOT_EXIST))
-            fmtw(why, ARRAYSIZE(why), L"This copy of Windows isn't keeping data usage records "
+            fmtw(why, ARRAYSIZE(why), L"Windows isn't keeping data usage records on this PC "
                  L"(its Data Usage service is off or missing).");
         else
             fmtw(why, ARRAYSIZE(why), L"Windows' data usage records can't be read on this PC (error 0x%08lX).",
                  (unsigned long)h);
-        DrawTextAt(dc, g_uFontBold, ink, pad, y, why, TA_LEFT);
+        DrawTextAt(dc, g_uFontSmall, ink, pad, y, why, TA_LEFT);
     }
 
     /* summary cards */

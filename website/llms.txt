@@ -9,7 +9,7 @@ Key facts:
 - Latest version: __VERSION_FULL__, released __RELEASE_DATE__.
 - Download: installer (NetSpeedMeter-Setup.exe, __SETUP_SIZE__) or a portable zip. The app itself is about __APP_SIZE__, written in C.
 - How to put it on the Windows 11 taskbar: install it, right-click the speed widget, choose "Move onto taskbar".
-- Options: units in bytes (KB/s, MB/s) or bits (Kbps, Mbps); dark, light or match-Windows theme; one or two rows; small, medium or large text; opacity 40-100%; always on top; hides during full-screen apps; lock position; choice of network adapter; session totals in the tray icon tooltip; optional data usage counter (today and last 7 days on the widget, 30-day chart, saved only on the PC); starts with Windows.
+- Options: units in bytes (KB/s, MB/s) or bits (Kbps, Mbps); dark, light or match-Windows theme; one or two rows; small, medium or large text; opacity 40-100%; always on top; hides during full-screen apps; lock position; choice of network adapter; session totals in the tray icon tooltip; data usage from Windows' own records (today and last 7 days on the widget if wanted, 30-day chart and networks used on double-click); starts with Windows.
 - Updates: checks GitHub once a day and installs new versions by itself after verifying the SHA-256 checksum and version; can be turned off.
 - Privacy: reads the PC's own network counters; sends no personal data; only contacts GitHub for updates. It is not a speed test and uses no extra internet data.
 - Windows may show "Windows protected your PC" (click More info, then Run anyway) or "Unknown Publisher" (click Run) because releases are not code-signed yet. Every release is built by GitHub Actions from the public source code and lists SHA-256 checksums.
