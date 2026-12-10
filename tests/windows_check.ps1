@@ -43,6 +43,40 @@ public static class Win {
     [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetProp(IntPtr h, string name);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+    public static IntPtr FindChild(IntPtr parent, string cls) { return FindWindowEx(parent, IntPtr.Zero, cls, null); }
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int ht, bool repaint);
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
+    public static IntPtr RootAt(int x, int y) { POINT p; p.X = x; p.Y = y; return GetAncestor(WindowFromPoint(p), 2 /* GA_ROOT */); }
+    public static void Click(int x, int y) {
+        SetCursorPos(x, y);
+        mouse_event(2 /* LEFTDOWN */, 0, 0, 0, UIntPtr.Zero);
+        mouse_event(4 /* LEFTUP */, 0, 0, 0, UIntPtr.Zero);
+    }
+    static bool Below(IntPtr w, IntPtr other) {
+        IntPtr h = w;
+        for (int i = 0; i < 500; i++) { h = GetWindow(h, 3 /* GW_HWNDPREV */); if (h == IntPtr.Zero) return false; if (h == other) return true; }
+        return false;
+    }
+    // Clicks at (x, y) and returns for how many milliseconds window w was below window tb.
+    public static int ClickAndMeasure(int x, int y, IntPtr w, IntPtr tb, int ms) {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Click(x, y);
+        long covered = 0, last = sw.ElapsedTicks; bool was = Below(w, tb);
+        while (sw.ElapsedMilliseconds < ms) {
+            System.Threading.Thread.Sleep(1);
+            long t = sw.ElapsedTicks; bool now = Below(w, tb);
+            if (was) covered += t - last;
+            was = now; last = t;
+        }
+        return (int)(covered * 1000 / System.Diagnostics.Stopwatch.Frequency);
+    }
     public static Bitmap Capture(IntPtr h) {
         RECT r; GetWindowRect(h, out r);
         var bmp = new Bitmap(Math.Max(1, r.Right - r.Left), Math.Max(1, r.Bottom - r.Top), PixelFormat.Format32bppArgb);
@@ -135,7 +169,7 @@ else {
 
 # --- What Windows itself reports (the same API, through PowerShell) -------------
 $svc = Get-Service -Name DusmSvc -ErrorAction SilentlyContinue
-if ($svc) { Note "Windows Data Usage service (DusmSvc): $($svc.Status)." } else { Note 'Windows Data Usage service (DusmSvc): not installed.' }
+$script:svcText = if ($svc) { "Data Usage service: $($svc.Status)." } else { 'Data Usage service: not installed.' }
 
 function Get-WindowsToday {
     try {
@@ -166,7 +200,7 @@ function Get-WindowsToday {
                 $script:psFailed = $true
             }
         }
-        Note ("PowerShell: {0} networks. {1}" -f $all.Count, ($seen -join '; '))
+        Note ("{0} PowerShell: {1} networks. {2}" -f $script:svcText, $all.Count, ($seen -join '; '))
         if ($script:psFailed) { return $null }
         return $total
     } catch {
@@ -255,6 +289,53 @@ Note "Data usage off the widget - widget $narrowW x $($r.Bottom - $r.Top) px."
 if ($narrowW -ge $wideW) { Fail "The widget should be narrower without data usage ($narrowW vs $wideW px)." }
 [Win]::Capture($w).Save((Join-Path $Out 'light-usage-off-widget.png'), [System.Drawing.Imaging.ImageFormat]::Png)
 Stop-App $p
+
+# --- 4. clicking the taskbar must not hide a widget that sits on it ------------
+# The released version (from GitHub) is measured too, to show the difference.
+function Measure-TaskbarClick([string] $exePath) {
+    $tb = [Win]::Find('Shell_TrayWnd')
+    if ($tb -eq [IntPtr]::Zero) { return 'no taskbar' }
+    $t = Get-Rect $tb
+    $tray = [Win]::FindChild($tb, 'TrayNotifyWnd')
+    $right = if ($tray -ne [IntPtr]::Zero) { (Get-Rect $tray).Left - 8 } else { $t.Right - 260 }
+    Set-Settings @{ Theme = 2; OneLine = 1; ShowUsage = 0; TopMost = 1; HideFullscreen = 0; ShowWidget = 1
+                    HasPos = 1; X = [Math]::Max(0, $right - 200); Y = $t.Top + [int](($t.Bottom - $t.Top - 25) / 2) }
+    $p = Start-Process -FilePath $exePath -PassThru
+    Start-Sleep -Seconds 3
+    $w = [Win]::Find('NetSpeedMeterWidget')
+    $r = Get-Rect $w
+    $y = [int](($r.Top + $r.Bottom) / 2)
+    $x = $r.Left - 30
+    for ($i = 0; $i -lt 6 -and [Win]::RootAt($x, $y) -ne $tb; $i++) { $x -= 40 }
+    $result = 'no empty spot on the taskbar to click'
+    if ([Win]::RootAt($x, $y) -eq $tb) {
+        $times = @()
+        for ($i = 0; $i -lt 5; $i++) {
+            [Win]::Click(300, 300)                          # put something else in front first
+            Start-Sleep -Milliseconds 400
+            $times += [Win]::ClickAndMeasure($x, $y, $w, $tb, 600)
+        }
+        $fg = if ([Win]::GetForegroundWindow() -eq $tb) { 'taskbar in front' } else { 'taskbar not in front' }
+        $result = [pscustomobject] @{ Max = ($times | Measure-Object -Maximum).Maximum; All = ($times -join ', '); Fg = $fg }
+    }
+    Stop-App $p
+    return $result
+}
+
+$notepad = Start-Process notepad -PassThru
+Start-Sleep -Seconds 2
+if ($notepad.MainWindowHandle -ne [IntPtr]::Zero) { [Win]::MoveWindow($notepad.MainWindowHandle, 100, 100, 600, 400, $true) | Out-Null }
+$old = Join-Path $env:TEMP 'nsm-released.exe'
+Invoke-WebRequest -UseBasicParsing -OutFile $old -Uri 'https://github.com/jnaeemx/NetSpeedMeter/releases/latest/download/NetSpeedMeter.exe'
+$before = Measure-TaskbarClick $old
+$after = Measure-TaskbarClick $Exe
+Stop-Process -Id $notepad.Id -ErrorAction SilentlyContinue
+if ($after -is [string]) { Warn "Taskbar click test skipped: $after." }
+else {
+    Note ("Taskbar click: widget hidden for at most {0} ms now ({1}; {2}), {3} ms in the released version ({4})." -f `
+          $after.Max, $after.All, $after.Fg, $before.Max, $before.All)
+    if ($after.Max -gt 60) { Fail "The widget stays hidden behind the taskbar for $($after.Max) ms after a click." }
+}
 
 if ($script:failed) { Write-Output "$($script:failed) check(s) failed"; exit 1 }
 Write-Output 'All Windows checks passed'

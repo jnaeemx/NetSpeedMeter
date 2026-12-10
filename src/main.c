@@ -504,6 +504,7 @@ static UINT            g_msgTaskbarCreated;
 static BOOL            g_systemLight;
 static ULONG64         g_menuLuids[MAX_MENU_IF];
 static int             g_menuLuidCount;
+static HWINEVENTHOOK   g_foregroundHook;
 
 /* layout (pixels at the current DPI) */
 static UINT  g_dpi = 96;
@@ -849,7 +850,9 @@ static BOOL FullscreenOnMonitor(HMONITOR mon)
     return FALSE;
 }
 
-static BOOL TaskbarAboveUs(HWND hwnd)
+/* The taskbar window above the widget in the z-order, if any. Clicking the taskbar
+   (or a tray icon) brings it to the front, over a widget that sits on it. */
+static HWND TaskbarAboveUs(HWND hwnd)
 {
     HWND h = hwnd;
     int guard = 0;
@@ -857,9 +860,9 @@ static BOOL TaskbarAboveUs(HWND hwnd)
         wchar_t cls[32] = { 0 };
         if (GetClassNameW(h, cls, 32) &&
             (!wcscmp(cls, L"Shell_TrayWnd") || !wcscmp(cls, L"Shell_SecondaryTrayWnd")))
-            return TRUE;
+            return h;
     }
-    return FALSE;
+    return NULL;
 }
 
 static void GuardTick(HWND hwnd)
@@ -873,10 +876,29 @@ static void GuardTick(HWND hwnd)
     if (want && !vis) ShowWindow(hwnd, SW_SHOWNOACTIVATE);
     else if (!want && vis) ShowWindow(hwnd, SW_HIDE);
 
-    if (want && g_s.topMost &&
-        (!(GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) || TaskbarAboveUs(hwnd)))
-        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0,
-                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    if (want && g_s.topMost) {
+        HWND tb = TaskbarAboveUs(hwnd);
+        HWND after = NULL;
+        if (tb) {
+            /* go just above the taskbar: menus and flyouts that opened over it stay on top */
+            after = GetWindow(tb, GW_HWNDPREV);
+            if (!after || after == hwnd) after = HWND_TOPMOST;
+        } else if (!(GetWindowLongW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST)) {
+            after = HWND_TOPMOST;
+        }
+        if (after)
+            SetWindowPos(hwnd, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    }
+}
+
+/* Called by Windows right after another window comes to the front (a click on the
+   taskbar or a tray icon, a game going full screen). Checking only on the timer left
+   the widget hidden behind the taskbar for up to a quarter of a second: a blink. */
+static void CALLBACK ForegroundChanged(HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG idObject,
+                                       LONG idChild, DWORD thread, DWORD time)
+{
+    (void)hook; (void)event; (void)hwnd; (void)idObject; (void)idChild; (void)thread; (void)time;
+    if (g_hwnd) GuardTick(g_hwnd);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -2155,6 +2177,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_DESTROY:
         KillTimer(hwnd, TIMER_SAMPLE);
         KillTimer(hwnd, TIMER_GUARD);
+        if (g_foregroundHook) { UnhookWinEvent(g_foregroundHook); g_foregroundHook = NULL; }
         if (g_uWnd) DestroyWindow(g_uWnd);
         RemovePropW(hwnd, L"NetSpeedMeter.UsageResult");
         RemovePropW(hwnd, L"NetSpeedMeter.UsageProfiles");
@@ -2271,6 +2294,8 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR cmdLine, int nShow)
     CleanupOldFiles();
     SetTimer(g_hwnd, TIMER_CLEANUP, 10000, NULL);
 
+    g_foregroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, NULL, ForegroundChanged,
+                                       0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS);
     Sample();                              /* baseline for the first reading */
     TrayAdd(g_hwnd);
     if (g_s.showWidget) ShowWindow(g_hwnd, SW_SHOWNOACTIVATE);
