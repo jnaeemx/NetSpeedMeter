@@ -9,6 +9,8 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+## [1.4.5] - 2026-12-10
+
 ### Fixed
 - **Data usage is no longer counted twice** for data that goes through a VPN or the virtual network adapter of WSL, Hyper-V or Docker as well as through Wi-Fi or Ethernet. Those adapters are left out while a real one is connected, and the Data usage window says how many were left out.
 - Updates keep "Start with Windows" switched off if you turned it off in Windows Settings › Apps › Startup.
