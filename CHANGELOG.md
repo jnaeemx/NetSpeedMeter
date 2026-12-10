@@ -9,6 +9,8 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-10
+
 ### Fixed
 - The widget on the taskbar no longer blinks when you click the taskbar or an icon next to the clock. It now moves back in front of the taskbar right away, and menus that open from the taskbar stay in front of it.
 
