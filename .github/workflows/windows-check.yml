@@ -21,16 +21,18 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 nsis zip
 
-      - name: Build NetSpeedMeter.exe
-        run: bash scripts/build.sh exe
+      - name: Build the app and the installer
+        run: bash scripts/build.sh all
 
-      - name: Keep the app for the next job
+      - name: Keep them for the next job
         uses: actions/upload-artifact@v7
         with:
           name: app
-          path: build/NetSpeedMeter.exe
+          path: |
+            build/NetSpeedMeter.exe
+            dist/NetSpeedMeter-Setup.exe
           retention-days: 1
 
   check:
@@ -49,7 +51,7 @@ jobs:
 
       - name: Start the app and check it
         shell: powershell      # Windows PowerShell 5.1, for System.Drawing
-        run: ./tests/windows_check.ps1 -Exe app/NetSpeedMeter.exe -Out screenshots
+        run: ./tests/windows_check.ps1 -Exe app/build/NetSpeedMeter.exe -Setup app/dist/NetSpeedMeter-Setup.exe -Out screenshots
 
       - name: Keep the screenshots
         if: always()

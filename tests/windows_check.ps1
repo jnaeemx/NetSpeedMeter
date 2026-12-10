@@ -9,6 +9,7 @@
 
 param(
     [Parameter(Mandatory = $true)] [string] $Exe,
+    [string] $Setup = '',
     [string] $Out = 'screenshots'
 )
 
@@ -421,6 +422,45 @@ Note ("Start menu open ({0} in front): widget {1} now, {2} in the released versi
       $(if ($new2.FsFront) { 'in front' } else { 'not in front' }), (& $show $new2.WithFs), (& $show $old2.WithFs))
 if (-not $new2.WithStart) { Fail 'The widget hides while the Start menu is open.' }
 if ($new2.FsFront -and $new2.WithFs) { Fail 'The widget stays visible over a full-screen window.' }
+
+# --- 6. the installer: install, update, uninstall --------------------------------
+if ($Setup) {
+    $Setup = (Resolve-Path $Setup).Path
+    $inst = Join-Path $env:LOCALAPPDATA 'Programs\NetSpeedMeter'
+    $uninstKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\NetSpeedMeter'
+    $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+    $approvedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
+    $version = (Get-Content (Join-Path $PSScriptRoot '..\VERSION') -Raw).Trim()
+    $problems = @()
+
+    Start-Process $Setup -ArgumentList '/S' -Wait
+    foreach ($f in 'NetSpeedMeter.exe', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.txt', 'Uninstall.exe') {
+        if (-not (Test-Path (Join-Path $inst $f))) { $problems += "install: $f missing" }
+    }
+    $shown = (Get-ItemProperty $uninstKey -ErrorAction SilentlyContinue).DisplayVersion
+    if ($shown -ne $version) { $problems += "install: Apps list shows version '$shown', not $version" }
+    if (-not (Get-ItemProperty $runKey -Name NetSpeedMeter -ErrorAction SilentlyContinue)) { $problems += 'install: no startup entry' }
+
+    # turn startup off the way Windows Settings > Apps > Startup does, then update
+    if (-not (Test-Path $approvedKey)) { New-Item -Path $approvedKey -Force | Out-Null }
+    New-ItemProperty -Path $approvedKey -Name NetSpeedMeter -PropertyType Binary -Force `
+        -Value ([byte[]] (3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) | Out-Null
+    Start-Process $Setup -ArgumentList '/S' -Wait
+    $flag = (Get-ItemProperty $approvedKey -Name NetSpeedMeter -ErrorAction SilentlyContinue).NetSpeedMeter
+    if (-not $flag -or $flag[0] -ne 3) { $problems += 'update: switched startup back on' }
+    if (-not (Test-Path (Join-Path $inst 'NetSpeedMeter.exe'))) { $problems += 'update: app missing' }
+
+    Start-Process (Join-Path $inst 'Uninstall.exe') -ArgumentList '/S' -Wait
+    for ($i = 0; $i -lt 30 -and (Test-Path (Join-Path $inst 'NetSpeedMeter.exe')); $i++) { Start-Sleep -Milliseconds 500 }
+    Start-Sleep -Seconds 1
+    if (Test-Path (Join-Path $inst 'NetSpeedMeter.exe')) { $problems += 'uninstall: app still there' }
+    if (Test-Path $uninstKey) { $problems += 'uninstall: still in the Apps list' }
+    if (Test-Path 'HKCU:\Software\NetSpeedMeter') { $problems += 'uninstall: settings left behind' }
+    if (Get-ItemProperty $runKey -Name NetSpeedMeter -ErrorAction SilentlyContinue) { $problems += 'uninstall: startup entry left behind' }
+
+    if ($problems) { foreach ($p in $problems) { Fail "Installer - $p." } }
+    else { Note "Installer: installs v$version, an update keeps startup switched off, uninstall removes the app, its settings and its startup entry." }
+}
 
 if ($script:failed) { Write-Output "$($script:failed) check(s) failed"; exit 1 }
 Write-Output 'All Windows checks passed'
