@@ -30,7 +30,9 @@ using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 public static class Win {
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
+    // PowerShell turns $null into "" for string arguments, so the "any title" call is made here.
+    public static IntPtr Find(string cls) { return FindWindow(cls, null); }
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
@@ -80,7 +82,7 @@ function Start-App {
 }
 
 function Stop-App($p) {
-    $w = [Win]::FindWindow('NetSpeedMeterWidget', $null)
+    $w = [Win]::Find('NetSpeedMeterWidget')
     if ($w -ne [IntPtr]::Zero) { [Win]::PostMessage($w, 0x0010 <# WM_CLOSE #>, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
     if (-not $p.WaitForExit(15000)) { Fail 'The app did not close within 15 seconds.'; $p.Kill() }
 }
@@ -89,7 +91,7 @@ function Stop-App($p) {
 function Check-UsageWindow([IntPtr] $widget, [string] $name, [int[]] $barColor) {
     [Win]::PostMessage($widget, 0x0203 <# WM_LBUTTONDBLCLK #>, [IntPtr] 1, [IntPtr] ((10 -shl 16) -bor 10)) | Out-Null
     Start-Sleep -Seconds 2
-    $u = [Win]::FindWindow('NetSpeedMeterUsage', $null)
+    $u = [Win]::Find('NetSpeedMeterUsage')
     if ($u -eq [IntPtr]::Zero -or -not [Win]::IsWindowVisible($u)) { Fail "$name - the Data usage window did not open."; return }
     $c = Get-Rect $u -Client
     Note "$name - Data usage window: $($c.Right) x $($c.Bottom) px (DPI $([Win]::GetDpiForWindow($u)))."
@@ -120,7 +122,7 @@ Set-Content -Path $csvPath -Value $lines -Encoding ascii
 Set-Settings @{ Initialized = 1; SettingsVersion = 2; AutoUpdate = 0; AutoInstall = 0; ShowWidget = 1
                 HideFullscreen = 0; Theme = 2; OneLine = 0; UsageTrack = 1; UsageShow = 1 }
 $p = Start-App
-$w = [Win]::FindWindow('NetSpeedMeterWidget', $null)
+$w = [Win]::Find('NetSpeedMeterWidget')
 if ($w -eq [IntPtr]::Zero) { Fail 'The widget did not appear.'; exit 1 }
 $r = Get-Rect $w
 $wideW = $r.Right - $r.Left
@@ -148,7 +150,7 @@ if ($days -ne 30) { Fail "usage.csv should hold 30 days, found $days." }
 # --- 2. dark theme, one row, data usage on ----------------------------------
 Set-Settings @{ Theme = 1; OneLine = 1 }
 $p = Start-App
-$w = [Win]::FindWindow('NetSpeedMeterWidget', $null)
+$w = [Win]::Find('NetSpeedMeterWidget')
 $r = Get-Rect $w
 Note "Dark, one row, data usage on - widget $($r.Right - $r.Left) x $($r.Bottom - $r.Top) px."
 [Win]::Capture($w).Save((Join-Path $Out 'dark-one-row-widget.png'), [System.Drawing.Imaging.ImageFormat]::Png)
@@ -159,7 +161,7 @@ Stop-App $p
 $before = (Get-Item $csvPath).LastWriteTimeUtc
 Set-Settings @{ Theme = 2; OneLine = 0; UsageTrack = 0 }
 $p = Start-App
-$w = [Win]::FindWindow('NetSpeedMeterWidget', $null)
+$w = [Win]::Find('NetSpeedMeterWidget')
 $r = Get-Rect $w
 $narrowW = $r.Right - $r.Left
 Note "Data usage off - widget $narrowW x $($r.Bottom - $r.Top) px."
