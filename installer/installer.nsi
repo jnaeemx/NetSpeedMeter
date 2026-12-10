@@ -75,7 +75,7 @@ Var IsUpgrade
 !define MUI_HEADERIMAGE_BITMAP         "${ROOT}/installer/header.bmp"
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_SMALLDESC
-!define MUI_WELCOMEPAGE_TEXT "This will install ${APP_NAME} v${DISPLAY_VERSION} by ${PUBLISHER} on your computer.$\r$\n$\r$\n${APP_NAME} shows your live download and upload speed in a small widget that stays on top of your screen.$\r$\n$\r$\nNo administrator rights are needed. Click Next to continue."
+!define MUI_WELCOMEPAGE_TEXT "This will install ${APP_NAME} v${DISPLAY_VERSION} by ${PUBLISHER} on your computer.$\r$\n$\r$\n${APP_NAME} shows your live download and upload speed, and how much data you have used, in a small widget that stays on top of your screen.$\r$\n$\r$\nNo administrator rights are needed. Click Next to continue."
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
 !define MUI_FINISHPAGE_RUN_TEXT "Start ${APP_NAME} now"
 
@@ -160,7 +160,10 @@ SectionEnd
 
 Section "Start automatically when Windows starts" SecStartup
   WriteRegStr HKCU "${RUN_KEY}" "NetSpeedMeter" '"$INSTDIR\${APP_EXE}"'
-  DeleteRegValue HKCU "${APPROVED_KEY}" "NetSpeedMeter"
+  ; A new install turns it on. An update keeps a "Disabled" set in Settings > Apps > Startup.
+  ${If} $IsUpgrade != 1
+    DeleteRegValue HKCU "${APPROVED_KEY}" "NetSpeedMeter"
+  ${EndIf}
 SectionEnd
 
 !if "${PROJECT_URL}" != ""

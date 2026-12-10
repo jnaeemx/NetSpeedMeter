@@ -17,6 +17,8 @@ People see short names like **v1.3**. The full number behind it is 1.3.0 (that's
 1. **Make your changes** to the code (or merge a pull request).
    The **Build** workflow compiles and tests every change. If it shows a red ✗ under **Actions**, open it to see the error. Its **Artifacts** section has a test build you can try.
 
+   For changes to the widget or its windows, also run **Actions › Windows check › Run workflow**. It starts the app on a real Windows PC and checks the widget, the Data usage window, clicks on the taskbar, the Start menu and full-screen windows. Its notes show the results, and its **Artifacts** have screenshots. It only runs when you start it, so it never sends emails on its own.
+
 2. **Write down what changed** under `## [Unreleased]` at the top of `CHANGELOG.md`:
    ```markdown
    ## [Unreleased]
