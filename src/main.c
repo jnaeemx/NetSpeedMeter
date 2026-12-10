@@ -2130,6 +2130,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         SetPropW(hwnd, L"NetSpeedMeter.UsageResult", (HANDLE)(ULONG_PTR)(ULONG)r->hr);
         SetPropW(hwnd, L"NetSpeedMeter.UsageProfiles", (HANDLE)(ULONG_PTR)(ULONG)(r->profiles + 1));
         SetPropW(hwnd, L"NetSpeedMeter.UsageToday", (HANDLE)(ULONG_PTR)(r->todayDown + r->todayUp));
+        SetPropW(hwnd, L"NetSpeedMeter.UsageStep", (HANDLE)(ULONG_PTR)(ULONG)r->failedStep);
         HeapFree(GetProcessHeap(), 0, r);
         if (IsWindowVisible(hwnd)) InvalidateRect(hwnd, NULL, FALSE);
         TrayUpdate();
@@ -2152,6 +2153,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         RemovePropW(hwnd, L"NetSpeedMeter.UsageResult");
         RemovePropW(hwnd, L"NetSpeedMeter.UsageProfiles");
         RemovePropW(hwnd, L"NetSpeedMeter.UsageToday");
+        RemovePropW(hwnd, L"NetSpeedMeter.UsageStep");
         if (g_trayAdded) {
             g_nid.uFlags = 0;
             Shell_NotifyIconW(NIM_DELETE, &g_nid);

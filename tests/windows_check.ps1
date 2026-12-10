@@ -122,12 +122,25 @@ function Get-WindowsToday {
         $start = New-Object DateTimeOffset ((Get-Date).Date)
         $now = [DateTimeOffset]::Now
         [uint64] $total = 0
-        foreach ($p in [Windows.Networking.Connectivity.NetworkInformation]::GetConnectionProfiles()) {
-            $op = $p.GetNetworkUsageAsync($start, $now, [Windows.Networking.Connectivity.DataUsageGranularity]::Total, $states)
-            $task = $asTask.MakeGenericMethod($listType).Invoke($null, @($op))
-            $task.Wait(-1) | Out-Null
-            foreach ($u in $task.Result) { $total += $u.BytesReceived + $u.BytesSent }
+        $all = @([Windows.Networking.Connectivity.NetworkInformation]::GetConnectionProfiles())
+        $seen = @()
+        foreach ($p in $all) {
+            try {
+                $op = $p.GetNetworkUsageAsync($start, $now, [Windows.Networking.Connectivity.DataUsageGranularity]::Total, $states)
+                $task = $asTask.MakeGenericMethod($listType).Invoke($null, @($op))
+                $task.Wait(-1) | Out-Null
+                $n = 0
+                foreach ($u in $task.Result) { $total += $u.BytesReceived + $u.BytesSent; $n++ }
+                $seen += "$($p.ProfileName): $n"
+            } catch {
+                $e = $_.Exception
+                while ($e.InnerException) { $e = $e.InnerException }
+                $seen += ("{0}: error 0x{1:X8} {2}" -f $p.ProfileName, $e.HResult, $e.Message)
+                $script:psFailed = $true
+            }
         }
+        Note ("PowerShell: {0} networks. {1}" -f $all.Count, ($seen -join '; '))
+        if ($script:psFailed) { return $null }
         return $total
     } catch {
         Note "PowerShell could not read Windows' records: $($_.Exception.Message)"
@@ -169,10 +182,13 @@ Note "Light, two rows, data usage on - widget $wideW x $($r.Bottom - $r.Top) px.
 
 $hr = Wait-AppUsage $w
 $profiles = [int64] [Win]::GetProp($w, 'NetSpeedMeter.UsageProfiles') - 1
+$step = [int64] [Win]::GetProp($w, 'NetSpeedMeter.UsageStep')
+$script:psFailed = $false
 $winToday = Get-WindowsToday
 if ($null -eq $hr) { Fail 'The app did not finish reading Windows'' data usage records.' }
 elseif ($hr -ne 0) {
     $code = '0x{0:X8}' -f $hr
+    Note "The app: $profiles networks, error $code at step $step."
     if ($null -ne $winToday) { Fail "The app could not read Windows' records (error $code), but PowerShell could." }
     else { Write-Output "::warning title=Windows check::Windows' data usage records are not available on this runner (app error $code)." }
 } else {

@@ -26,6 +26,8 @@ typedef struct {
     int32_t  firstDay;       /* full: day number of dayDown[0] (today - SYS_DAYS) */
     uint64_t dayDown[SYS_DAYS], dayUp[SYS_DAYS];
     int      profiles;       /* networks Windows knows about */
+    int      failedStep;     /* where hr came from: 1 activation, 2 profile list, 3 profile interface,
+                                4 usage request, 5 Windows' answer, 6 reading the answer */
     int      netCount;       /* full: networks with any use, most used first */
     SysNetTotal nets[SYS_MAX_NETS];
 } SysUsage;

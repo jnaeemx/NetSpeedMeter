@@ -81,6 +81,8 @@ static HRESULT WaitFor(void *op)
 
 static int     g_callsOk;      /* per query: calls that worked, and the first failure */
 static HRESULT g_firstErr;
+static int     g_firstErrStep;
+static int     g_step;
 
 /* One GetNetworkUsageAsync call. Fills up to max buckets; *count gets the number of buckets. */
 static HRESULT Usage(void *profile2, INT64 start, INT64 end, INT32 granularity,
@@ -90,9 +92,10 @@ static HRESULT Usage(void *profile2, INT64 start, INT64 end, INT32 granularity,
     RtUsageStates any = { 0, 0 };
     void *op = NULL, *list = NULL;
     *count = 0;
+    g_step = 4;
     HRESULT hr = ((GetNetworkUsageAsync_t)VTBL(profile2)[13])(profile2, s, e, granularity, any, &op);
-    if (SUCCEEDED(hr)) hr = WaitFor(op);
-    if (SUCCEEDED(hr)) hr = ((GetResults_t)VTBL(op)[8])(op, &list);
+    if (SUCCEEDED(hr)) { g_step = 5; hr = WaitFor(op); }
+    if (SUCCEEDED(hr)) { g_step = 6; hr = ((GetResults_t)VTBL(op)[8])(op, &list); }
     if (SUCCEEDED(hr) && list) {
         UINT32 n = 0;
         hr = ((GetSize_t)VTBL(list)[7])(list, &n);
@@ -110,7 +113,7 @@ static HRESULT Usage(void *profile2, INT64 start, INT64 end, INT32 granularity,
     RtRelease(list);
     RtRelease(op);
     if (SUCCEEDED(hr)) g_callsOk++;
-    else if (SUCCEEDED(g_firstErr)) g_firstErr = hr;
+    else if (SUCCEEDED(g_firstErr)) { g_firstErr = hr; g_firstErrStep = g_step; }
     return hr;
 }
 
@@ -161,6 +164,7 @@ HRESULT SysUsage_Query(SysUsage *out, int full)
     INT64 now = (INT64)(((ULONGLONG)nowFt.dwHighDateTime << 32) | nowFt.dwLowDateTime);
     g_callsOk = 0;
     g_firstErr = S_OK;
+    g_firstErrStep = 0;
     out->full = full;
     out->today = Usage_DayFromYMD(st.wYear, st.wMonth, st.wDay);
     out->firstDay = out->today - SYS_DAYS;
@@ -172,12 +176,14 @@ HRESULT SysUsage_Query(SysUsage *out, int full)
     static const wchar_t cls[] = L"Windows.Networking.Connectivity.NetworkInformation";
     HSTRING name = NULL;
     void *statics = NULL, *profiles = NULL;
+    out->failedStep = 1;
     HRESULT hr = WindowsCreateString(cls, (UINT32)(sizeof(cls) / sizeof(cls[0]) - 1), &name);
     if (SUCCEEDED(hr)) hr = RoGetActivationFactory(name, &IID_INetworkInformationStatics, &statics);
     if (name) WindowsDeleteString(name);
-    if (SUCCEEDED(hr)) hr = ((GetConnectionProfiles_t)VTBL(statics)[6])(statics, &profiles);
+    if (SUCCEEDED(hr)) { out->failedStep = 2; hr = ((GetConnectionProfiles_t)VTBL(statics)[6])(statics, &profiles); }
     UINT32 n = 0;
     if (SUCCEEDED(hr) && profiles) hr = ((GetSize_t)VTBL(profiles)[7])(profiles, &n);
+    if (SUCCEEDED(hr)) out->failedStep = 3;
     out->profiles = (int)n;
 
     for (UINT32 i = 0; SUCCEEDED(hr) && i < n; i++) {
@@ -229,7 +235,11 @@ HRESULT SysUsage_Query(SysUsage *out, int full)
     }
     RtRelease(profiles);
     RtRelease(statics);
-    if (SUCCEEDED(hr) && !g_callsOk && FAILED(g_firstErr)) hr = g_firstErr;   /* every call failed */
+    if (SUCCEEDED(hr) && !g_callsOk && FAILED(g_firstErr)) {   /* every call failed */
+        hr = g_firstErr;
+        out->failedStep = g_firstErrStep;
+    }
+    if (SUCCEEDED(hr)) out->failedStep = 0;
     if (full) SortNets(out);
     return out->hr = hr;
 }
