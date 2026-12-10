@@ -2001,7 +2001,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     switch (msg) {
     case WM_CREATE:
         SetTimer(hwnd, TIMER_SAMPLE, 1000, NULL);
-        SetTimer(hwnd, TIMER_GUARD, 250, NULL);
+        SetTimer(hwnd, TIMER_GUARD, 100, NULL);   /* backstop for the foreground hook */
         return 0;
 
     case WM_TIMER:
