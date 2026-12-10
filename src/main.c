@@ -298,6 +298,7 @@ static HRESULT       g_usageHr;                 /* why the records could not be 
 static int32_t       g_usageDay;                /* the day the history was read on */
 static SysNetTotal   g_nets[SYS_MAX_NETS];      /* last 30 days by network */
 static int           g_netCount;
+static int           g_netsLeftOut;             /* virtual adapters not counted (VPN, WSL, Hyper-V) */
 static volatile LONG g_usageBusy;               /* a worker thread is reading */
 static DWORD         g_usageFullTick, g_usageTodayTick;
 
@@ -1020,7 +1021,7 @@ static void UsageTick(void)
     if (now - g_usageFullTick >= USAGE_FULL_MS || (g_usageState == USAGE_READ && g_usageDay != Today())) {
         g_usageFullTick = g_usageTodayTick = now;
         RequestUsage(TRUE);
-    } else if (now - g_usageTodayTick >= USAGE_TODAY_MS) {
+    } else if (g_usageState != USAGE_UNAVAILABLE && now - g_usageTodayTick >= USAGE_TODAY_MS) {
         g_usageTodayTick = now;
         RequestUsage(FALSE);
     }
@@ -1337,7 +1338,18 @@ static void UsagePaint(HWND hwnd)
         RECT sep = { pad, ny - US(12), rc.right - pad, ny - US(11) };
         FillColor(dc, &sep, grid);
         int x = pad + DrawTextAt(dc, g_uFontSmall, muted, pad, ny, L"Networks, last 30 days:", TA_LEFT) + US(12);
+        int rightEdge = rc.right - pad;
         if (!g_netCount) DrawTextAt(dc, g_uFontSmall, muted, x, ny, L"none used", TA_LEFT);
+        if (g_netsLeftOut) {        /* explained at the right end of the row */
+            wchar_t note[64];
+            fmtw(note, ARRAYSIZE(note), g_netsLeftOut == 1 ? L"1 virtual adapter not counted twice"
+                                                          : L"%d virtual adapters not counted twice", g_netsLeftOut);
+            SIZE ns = { 0, 0 };
+            SelectObject(dc, g_uFontSmall);
+            GetTextExtentPoint32W(dc, note, (int)wcslen(note), &ns);
+            DrawTextAt(dc, g_uFontSmall, muted, rc.right - pad, ny, note, TA_RIGHT);
+            rightEdge = rc.right - pad - ns.cx - US(18);
+        }
         for (int i = 0; i < g_netCount; i++) {
             wchar_t nm[40], amt[32], more[24];
             SIZE a1 = { 0, 0 }, a2 = { 0, 0 }, a3 = { 0, 0 };
@@ -1351,7 +1363,7 @@ static void UsagePaint(HWND hwnd)
             GetTextExtentPoint32W(dc, amt, (int)wcslen(amt), &a2);
             GetTextExtentPoint32W(dc, more, (int)wcslen(more), &a3);
             int need = a1.cx + US(6) + a2.cx + (i + 1 < g_netCount ? US(18) + a3.cx : 0);
-            if (x + need > rc.right - pad) {
+            if (x + need > rightEdge) {
                 DrawTextAt(dc, g_uFontSmall, muted, x, ny, more, TA_LEFT);
                 break;
             }
@@ -2182,6 +2194,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 for (int i = 0; i < SYS_DAYS; i++) Usage_Add(&g_usage, r->firstDay + i, r->dayDown[i], r->dayUp[i]);
                 memcpy(g_nets, r->nets, sizeof(g_nets));
                 g_netCount = r->netCount;
+                g_netsLeftOut = r->leftOut;
                 g_usageDay = r->today;
             }
             Usage_Set(&g_usage, r->today, r->todayDown, r->todayUp);
@@ -2194,6 +2207,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         SetPropW(hwnd, L"NetSpeedMeter.UsageProfiles", (HANDLE)(ULONG_PTR)(ULONG)(r->profiles + 1));
         SetPropW(hwnd, L"NetSpeedMeter.UsageToday", (HANDLE)(ULONG_PTR)(r->todayDown + r->todayUp));
         SetPropW(hwnd, L"NetSpeedMeter.UsageStep", (HANDLE)(ULONG_PTR)(ULONG)r->failedStep);
+        SetPropW(hwnd, L"NetSpeedMeter.UsageLeftOut", (HANDLE)(ULONG_PTR)(ULONG)(r->leftOut + 1));
         HeapFree(GetProcessHeap(), 0, r);
         if (IsWindowVisible(hwnd)) InvalidateRect(hwnd, NULL, FALSE);
         TrayUpdate();
@@ -2218,6 +2232,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         RemovePropW(hwnd, L"NetSpeedMeter.UsageProfiles");
         RemovePropW(hwnd, L"NetSpeedMeter.UsageToday");
         RemovePropW(hwnd, L"NetSpeedMeter.UsageStep");
+        RemovePropW(hwnd, L"NetSpeedMeter.UsageLeftOut");
         if (g_trayAdded) {
             g_nid.uFlags = 0;
             Shell_NotifyIconW(NIM_DELETE, &g_nid);

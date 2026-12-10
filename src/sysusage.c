@@ -8,7 +8,10 @@
 #ifndef UNICODE
 #define UNICODE
 #endif
+#include <winsock2.h>
+#include <ws2ipdef.h>
 #include <windows.h>
+#include <iphlpapi.h>
 #include <roapi.h>
 #include <winstring.h>
 #include <wchar.h>
@@ -32,8 +35,13 @@ typedef HRESULT (STDMETHODCALLTYPE *GetConnectionProfiles_t)(void *, void **);
 /* IVectorView<T>: [6] GetAt, [7] get_Size */
 typedef HRESULT (STDMETHODCALLTYPE *GetAt_t)(void *, UINT32, void **);
 typedef HRESULT (STDMETHODCALLTYPE *GetSize_t)(void *, UINT32 *);
-/* IConnectionProfile: [6] get_ProfileName */
+/* IConnectionProfile: [6] get_ProfileName, [11] get_NetworkAdapter */
 typedef HRESULT (STDMETHODCALLTYPE *GetProfileName_t)(void *, HSTRING *);
+typedef HRESULT (STDMETHODCALLTYPE *GetNetworkAdapter_t)(void *, void **);
+/* IConnectionProfile2: [6] get_IsWwanConnectionProfile, [7] get_IsWlanConnectionProfile */
+typedef HRESULT (STDMETHODCALLTYPE *GetFlag_t)(void *, BYTE *);
+/* INetworkAdapter: [10] get_NetworkAdapterId */
+typedef HRESULT (STDMETHODCALLTYPE *GetAdapterId_t)(void *, GUID *);
 /* IConnectionProfile2: [13] GetNetworkUsageAsync */
 typedef HRESULT (STDMETHODCALLTYPE *GetNetworkUsageAsync_t)(void *, RtDateTime, RtDateTime, INT32,
                                                             RtUsageStates, void **);
@@ -42,6 +50,7 @@ typedef HRESULT (STDMETHODCALLTYPE *GetResults_t)(void *, void **);
 /* IAsyncInfo: [7] get_Status, [8] get_ErrorCode */
 typedef HRESULT (STDMETHODCALLTYPE *GetStatus_t)(void *, INT32 *);
 typedef HRESULT (STDMETHODCALLTYPE *GetErrorCode_t)(void *, HRESULT *);
+typedef HRESULT (STDMETHODCALLTYPE *Cancel_t)(void *);
 /* INetworkUsage: [6] get_BytesSent, [7] get_BytesReceived */
 typedef HRESULT (STDMETHODCALLTYPE *GetBytes_t)(void *, UINT64 *);
 
@@ -67,7 +76,11 @@ static HRESULT WaitFor(void *op)
     for (DWORD waited = 0; ; waited += 10) {
         hr = ((GetStatus_t)VTBL(info)[7])(info, &status);
         if (FAILED(hr) || status != ASYNC_STARTED) break;
-        if (waited >= 15000) { hr = HRESULT_FROM_WIN32(ERROR_TIMEOUT); break; }
+        if (waited >= 15000) {
+            ((Cancel_t)VTBL(info)[9])(info);
+            hr = HRESULT_FROM_WIN32(ERROR_TIMEOUT);
+            break;
+        }
         Sleep(10);
     }
     if (SUCCEEDED(hr) && status != ASYNC_COMPLETED) {
@@ -127,8 +140,11 @@ static BOOL LocalMidnight(int32_t day, INT64 *ticks)
     local.wYear = (WORD)y;
     local.wMonth = (WORD)m;
     local.wDay = (WORD)d;
-    if (!TzSpecificLocalTimeToSystemTime(NULL, &local, &utc) || !SystemTimeToFileTime(&utc, &ft))
-        return FALSE;
+    if (!TzSpecificLocalTimeToSystemTime(NULL, &local, &utc)) {
+        local.wHour = 1;                   /* midnight skipped by a clock change: the day starts at 1:00 */
+        if (!TzSpecificLocalTimeToSystemTime(NULL, &local, &utc)) return FALSE;
+    }
+    if (!SystemTimeToFileTime(&utc, &ft)) return FALSE;
     *ticks = (INT64)(((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime);
     return TRUE;
 }
@@ -186,21 +202,63 @@ HRESULT SysUsage_Query(SysUsage *out, int full)
     if (SUCCEEDED(hr)) out->failedStep = 3;
     out->profiles = (int)n;
 
-    for (UINT32 i = 0; SUCCEEDED(hr) && i < n; i++) {
-        void *profile = NULL, *profile2 = NULL;
+    /* First pass: each network and the adapter behind it. A VPN, or the virtual adapter
+       of WSL, Hyper-V or Docker, carries data that also goes through the Wi-Fi or Ethernet
+       adapter, so it is left out while a real adapter is connected (else it counts twice). */
+    enum { KIND_COUNT, KIND_VIRTUAL };
+    struct { void *p2; wchar_t label[64]; int kind; } nets[64];
+    UINT32 used = 0;
+    BOOL realConnected = FALSE;
+    PMIB_IF_TABLE2 ifs = NULL;
+    if (GetIfTable2(&ifs) != NO_ERROR) ifs = NULL;
+    for (UINT32 i = 0; SUCCEEDED(hr) && i < n && used < 64; i++) {
+        void *profile = NULL, *profile2 = NULL, *adapter = NULL;
         HSTRING pname = NULL;
-        wchar_t label[64] = L"Network";
         if (FAILED(((GetAt_t)VTBL(profiles)[6])(profiles, i, &profile)) || !profile) continue;
+        lstrcpyW(nets[used].label, L"Network");
         if (SUCCEEDED(((GetProfileName_t)VTBL(profile)[6])(profile, &pname)) && pname) {
             UINT32 len = 0;
             const wchar_t *raw = WindowsGetStringRawBuffer(pname, &len);
-            if (raw && len) lstrcpynW(label, raw, 64);
+            if (raw && len) lstrcpynW(nets[used].label, raw, 64);
             WindowsDeleteString(pname);
+        }
+        nets[used].kind = KIND_COUNT;
+        if (SUCCEEDED(((GetNetworkAdapter_t)VTBL(profile)[11])(profile, &adapter)) && adapter) {
+            GUID id;                                     /* connected now: is it a real adapter? */
+            if (ifs && SUCCEEDED(((GetAdapterId_t)VTBL(adapter)[10])(adapter, &id))) {
+                for (ULONG k = 0; k < ifs->NumEntries; k++) {
+                    const MIB_IF_ROW2 *r = &ifs->Table[k];
+                    if (memcmp(&r->InterfaceGuid, &id, sizeof(id))) continue;
+                    BOOL real = r->InterfaceAndOperStatusFlags.HardwareInterface &&
+                                !r->InterfaceAndOperStatusFlags.FilterInterface &&
+                                r->Type != IF_TYPE_SOFTWARE_LOOPBACK && r->Type != IF_TYPE_TUNNEL;
+                    if (real) realConnected = TRUE;
+                    else nets[used].kind = KIND_VIRTUAL;
+                    break;
+                }
+            }
+            RtRelease(adapter);
         }
         HRESULT phr = ((QueryInterface_t)VTBL(profile)[0])(profile, &IID_IConnectionProfile2, &profile2);
         RtRelease(profile);
         if (FAILED(phr)) { hr = phr; break; }            /* the API is missing: report it */
+        BYTE wlan = 0, wwan = 0;                         /* Wi-Fi and mobile networks are always real */
+        ((GetFlag_t)VTBL(profile2)[7])(profile2, &wlan);
+        ((GetFlag_t)VTBL(profile2)[6])(profile2, &wwan);
+        if (wlan || wwan) nets[used].kind = KIND_COUNT;
+        nets[used++].p2 = profile2;
+    }
+    if (ifs) FreeMibTable(ifs);
+    if (SUCCEEDED(hr)) out->failedStep = 4;
 
+    /* Second pass: the data usage of each network that counts. */
+    for (UINT32 i = 0; i < used; i++) {
+        void *profile2 = nets[i].p2;
+        if (FAILED(hr) || (nets[i].kind == KIND_VIRTUAL && realConnected)) {
+            if (SUCCEEDED(hr)) out->leftOut++;
+            RtRelease(profile2);
+            continue;
+        }
         uint64_t netDown = 0, netUp = 0, d1 = 0, u1 = 0;
         UINT32 count = 0;
         if (now > todayStart && SUCCEEDED(Usage(profile2, todayStart, now, TOTAL, &d1, &u1, 1, &count)) && count) {
@@ -229,7 +287,7 @@ HRESULT SysUsage_Query(SysUsage *out, int full)
                 out->dayUp[d] += du[d];
                 if (d >= 1) { netDown += dd[d]; netUp += du[d]; }   /* last 30 days = 29 earlier days + today */
             }
-            AddNet(out, label, netDown, netUp);
+            AddNet(out, nets[i].label, netDown, netUp);
         }
         RtRelease(profile2);
     }

@@ -149,8 +149,10 @@ function Check-UsageWindow([IntPtr] $widget, [string] $name, [int[]] $barColor, 
 # Check those places and the interface IDs against the Windows SDK on this runner.
 $expected = [ordered] @{
     'INetworkInformationStatics' = @('5074f851-950d-4165-9c15-365619481eea', @{ 6 = 'GetConnectionProfiles' })
-    'IConnectionProfile'         = @('71ba143c-598e-49d0-84eb-8febaedcc195', @{ 6 = 'get_ProfileName' })
-    'IConnectionProfile2'        = @('e2045145-4c9f-400c-9150-7ec7d6e2888a', @{ 13 = 'GetNetworkUsageAsync' })
+    'IConnectionProfile'         = @('71ba143c-598e-49d0-84eb-8febaedcc195', @{ 6 = 'get_ProfileName'; 11 = 'get_NetworkAdapter' })
+    'IConnectionProfile2'        = @('e2045145-4c9f-400c-9150-7ec7d6e2888a', @{ 6 = 'get_IsWwanConnectionProfile'
+                                     7 = 'get_IsWlanConnectionProfile'; 13 = 'GetNetworkUsageAsync' })
+    'INetworkAdapter'            = @('3b542e03-5388-496c-a8a3-affd39aec2e6', @{ 10 = 'get_NetworkAdapterId' })
     'INetworkUsage'              = @('49da8fce-9985-4927-bf5b-072b5c65f8d9', @{ 6 = 'get_BytesSent'; 7 = 'get_BytesReceived' })
 }
 $hdr = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Include\*\winrt\windows.networking.connectivity.h' -ErrorAction SilentlyContinue |
@@ -166,7 +168,10 @@ else {
         foreach ($i in $methods.Keys) {
             if ($order[$i] -ne $methods[$i]) { Fail "SDK: $name slot $i is $($order[$i]), the app expects $($methods[$i])." }
         }
-        if ($text -notmatch ('MIDL_INTERFACE\("' + $iid + '"\)\s*' + $name + '\b')) { Fail "SDK: the ID of $name is not $iid." }
+        if ($text -notmatch ('MIDL_INTERFACE\("' + $iid + '"\)\s*' + $name + '\b')) {
+            $real = [regex]::Match($text, 'MIDL_INTERFACE\("([0-9A-Fa-f-]+)"\)\s*' + $name + '\b').Groups[1].Value
+            Fail "SDK: the ID of $name is $real, not $iid."
+        }
     }
     Note "Interface layout and IDs match the Windows SDK ($($hdr.Directory.Parent.Name))."
 }
@@ -248,17 +253,18 @@ $lightText = "two rows with data usage: widget $wideW x $($r.Bottom - $r.Top) px
 $hr = Wait-AppUsage $w
 $profiles = [int64] [Win]::GetProp($w, 'NetSpeedMeter.UsageProfiles') - 1
 $step = [int64] [Win]::GetProp($w, 'NetSpeedMeter.UsageStep')
+$leftOut = [int64] [Win]::GetProp($w, 'NetSpeedMeter.UsageLeftOut') - 1
 $script:psFailed = $false
 $winToday = Get-WindowsToday
 if ($null -eq $hr) { Fail 'The app did not finish reading Windows'' data usage records.' }
 elseif ($hr -ne 0) {
     $code = '0x{0:X8}' -f $hr
-    Note "The app: $profiles networks, error $code at step $step."
+    Note "The app: $profiles networks, $leftOut virtual left out, error $code at step $step."
     if ($null -ne $winToday) { Fail "The app could not read Windows' records (error $code), but PowerShell could." }
     else { Warn "Windows' data usage records are not available on this runner (app error $code); the app shows a message instead." }
 } else {
     $appToday = [uint64] [int64] [Win]::GetProp($w, 'NetSpeedMeter.UsageToday')
-    Note ("The app read Windows' records: {0} networks, today {1:N1} MB." -f $profiles, ($appToday / 1MB))
+    Note ("The app read Windows' records: {0} networks ({1} virtual left out), today {2:N1} MB." -f $profiles, $leftOut, ($appToday / 1MB))
     if ($null -ne $winToday) {
         Note ("PowerShell reads today as {0:N1} MB." -f ($winToday / 1MB))
         $diff = [math]::Abs([double] $winToday - [double] $appToday)
