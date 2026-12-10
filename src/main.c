@@ -6,6 +6,7 @@
  *
  * - Floating, draggable widget (always on top, can sit on the taskbar)
  * - Tray icon with live speeds and session totals in its tooltip
+ * - Optional data usage counter (today, last 7 days) with a 30-day statistics window
  * - Starts with Windows (toggle in the menu)
  * - Settings saved in HKCU\Software\NetSpeedMeter
  *
@@ -33,6 +34,7 @@
 #include <iphlpapi.h>
 #include <shellapi.h>
 #include <commctrl.h>
+#include <dwmapi.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,6 +43,7 @@
 #include "resource.h"
 #include "version.h"
 #include "update.h"
+#include "usage.h"
 
 #define APP_NAME     L"Net Speed Meter"
 #define APP_VERSION  APP_VERSION_DISPLAY_W   /* what people see, e.g. "1.2" */
@@ -50,6 +53,7 @@
 #define APPROVED_KEY L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run"
 #define RUN_VALUE    L"NetSpeedMeter"
 #define WND_CLASS    L"NetSpeedMeterWidget"
+#define USAGE_CLASS  L"NetSpeedMeterUsage"
 #define MUTEX_NAME   L"Local\\NetSpeedMeter.SingleInstance"
 
 #define ARROW_DN     L"\x2193"
@@ -63,6 +67,7 @@
 #define TIMER_GUARD  2
 #define TIMER_UPDATE 3
 #define TIMER_CLEANUP 4
+#define USAGE_SAVE_EVERY 120     /* seconds between saves of the data usage file */
 #define UPDATE_FIRST_DELAY_MS   (60 * 1000)
 #define UPDATE_INTERVAL_MS      (24 * 60 * 60 * 1000)
 #define TRAY_ID      1
@@ -77,6 +82,7 @@ enum {
     IDM_THEME_AUTO, IDM_THEME_DARK, IDM_THEME_LIGHT,
     IDM_TASKBAR, IDM_RESETPOS, IDM_RESETTOTALS, IDM_ABOUT, IDM_EXIT,
     IDM_UPDATE_INSTALL, IDM_UPDATE_CHECK, IDM_UPDATE_AUTO, IDM_UPDATE_AUTOINSTALL, IDM_WHATSNEW, IDM_WEBSITE,
+    IDM_USAGE_TRACK, IDM_USAGE_SHOW, IDM_USAGE_STATS, IDM_USAGE_CLEAR,
     IDM_OPACITY_BASE = 200,           /* 200 + percent/10 */
     IDM_ADAPTER_AUTO = 300,
     IDM_ADAPTER_BASE = 301            /* 301 .. 301+MAX_MENU_IF */
@@ -99,11 +105,13 @@ typedef struct {
     wchar_t notifiedTag[64]; /* last release we showed a notification for */
     int autoInstall;         /* install updates found by the daily check without asking */
     wchar_t autoFailedTag[64]; /* release whose automatic install failed (not retried automatically) */
+    int usageTrack;          /* count data usage per day (off unless the user turns it on) */
+    int usageShow;           /* show today / last 7 days on the widget while counting */
 } Settings;
 
 static BOOL g_installerChoice;   /* set when the installer recorded the user's choices */
 /* Automatic updates are on by default (installer users choose on the components page). */
-static Settings g_s = { 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 100, 0, 1, L"", 1, L"" };
+static Settings g_s = { 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 100, 0, 1, L"", 1, L"", 0, 1 };
 #define SETTINGS_VERSION 2   /* 2 = v1.3: automatic updates on by default */
 static DWORD g_settingsVersion;
 
@@ -164,6 +172,8 @@ static BOOL LoadSettings(void)
     g_s.autoInstall    = (int)RegReadDword(k, L"AutoInstall", 1);
     g_settingsVersion  = RegReadDword(k, L"SettingsVersion", 0);
     RegReadString(k, L"AutoInstallFailed", g_s.autoFailedTag, ARRAYSIZE(g_s.autoFailedTag));
+    g_s.usageTrack     = RegReadDword(k, L"UsageTrack", 0) != 0;
+    g_s.usageShow      = RegReadDword(k, L"UsageShow", 1) != 0;
     RegCloseKey(k);
     if (g_s.size < 0 || g_s.size > 2) g_s.size = 1;
     if (g_s.theme < 0 || g_s.theme > 2) g_s.theme = 0;
@@ -197,6 +207,8 @@ static void SaveSettings(void)
     RegWriteDword(k, L"AutoInstall", (DWORD)g_s.autoInstall);
     RegSetValueExW(k, L"AutoInstallFailed", 0, REG_SZ, (const BYTE *)g_s.autoFailedTag,
                    (DWORD)((wcslen(g_s.autoFailedTag) + 1) * sizeof(wchar_t)));
+    RegWriteDword(k, L"UsageTrack", (DWORD)g_s.usageTrack);
+    RegWriteDword(k, L"UsageShow", (DWORD)g_s.usageShow);
     RegCloseKey(k);
 }
 
@@ -272,6 +284,19 @@ static LARGE_INTEGER g_prevTime, g_freq;
 static double        g_down, g_up;            /* bytes per second */
 static ULONG64       g_totalDown, g_totalUp;  /* this session */
 
+/* data usage history (only filled while the user has it turned on) */
+static UsageLog      g_usage;
+static BOOL          g_usageDirty;              /* changed since the last save */
+static int           g_usageSaveTick;
+
+/* Today's local calendar date as a day number (see usage.h). */
+static int32_t Today(void)
+{
+    SYSTEMTIME st;
+    GetLocalTime(&st);
+    return Usage_DayFromYMD(st.wYear, st.wMonth, st.wDay);
+}
+
 static BOOL IsPhysical(const MIB_IF_ROW2 *r)
 {
     return r->Type != IF_TYPE_SOFTWARE_LOOPBACK &&
@@ -333,6 +358,10 @@ static void Sample(void)
         g_up   = (double)dOut / dt;
         g_totalDown += dIn;
         g_totalUp   += dOut;
+        if (g_s.usageTrack && (dIn || dOut)) {
+            Usage_Add(&g_usage, Today(), dIn, dOut);
+            g_usageDirty = TRUE;
+        }
     }
     memcpy(g_prev, cur, (size_t)n * sizeof(cur[0]));
     g_prevCount = n;
@@ -384,6 +413,86 @@ static void FormatBytes(ULONG64 b, wchar_t *out, size_t n)
     else        fmtw(out, n, L"%.1f %ls", v, u[i]);
 }
 
+/* A data amount for the widget and the statistics: number and unit kept apart,
+   at most 3 significant digits ("512 KB", "9.87 MB", "45.6 GB", "1.02 TB"). */
+static void FormatAmount(ULONG64 b, wchar_t *num, size_t n, const wchar_t **unit)
+{
+    static const wchar_t *u[] = { L"KB", L"MB", L"GB", L"TB" };
+    double v = (double)b / 1024.0;
+    int i = 0;
+    while (v >= 999.5 && i < 3) { v /= 1024.0; i++; }
+    *unit = u[i];
+    if (i == 0) fmtw(num, n, L"%.0f", v);
+    else        fmtw(num, n, v < 9.995 ? L"%.2f" : v < 99.95 ? L"%.1f" : L"%.0f", v);
+}
+
+static void FormatAmountText(ULONG64 b, wchar_t *out, size_t n)
+{
+    wchar_t num[32];
+    const wchar_t *unit;
+    FormatAmount(b, num, 32, &unit);
+    fmtw(out, n, L"%ls %ls", num, unit);
+}
+
+/* ------------------------------------------------------------------------- */
+/* Data usage file: %LOCALAPPDATA%\NetSpeedMeter\usage.csv                  */
+/* ------------------------------------------------------------------------- */
+
+static char g_usageText[32768];   /* the largest history is about 22 KB */
+
+static BOOL UsagePath(wchar_t *out, DWORD chars, BOOL folderOnly)
+{
+    DWORD n = ExpandEnvironmentStringsW(folderOnly ? L"%LOCALAPPDATA%\\NetSpeedMeter"
+                                                   : L"%LOCALAPPDATA%\\NetSpeedMeter\\usage.csv",
+                                        out, chars);
+    return n > 0 && n <= chars && !wcschr(out, L'%');
+}
+
+static void LoadUsage(void)
+{
+    wchar_t path[MAX_PATH];
+    Usage_Clear(&g_usage);
+    if (!UsagePath(path, MAX_PATH, FALSE)) return;
+    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL,
+                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    DWORD got = 0;
+    if (ReadFile(f, g_usageText, sizeof(g_usageText) - 1, &got, NULL))
+        Usage_Parse(&g_usage, g_usageText, got);
+    CloseHandle(f);
+}
+
+/* Written to a temporary file first, so a crash or power cut never leaves half a file. */
+static void SaveUsage(void)
+{
+    g_usageSaveTick = 0;
+    if (!g_usageDirty) return;
+    wchar_t dir[MAX_PATH], path[MAX_PATH], tmp[MAX_PATH + 8];
+    if (!UsagePath(dir, MAX_PATH, TRUE) || !UsagePath(path, MAX_PATH, FALSE)) return;
+    CreateDirectoryW(dir, NULL);
+    fmtw(tmp, ARRAYSIZE(tmp), L"%ls.tmp", path);
+    size_t len = Usage_Format(&g_usage, g_usageText, sizeof(g_usageText));
+    if (len >= sizeof(g_usageText)) return;
+    HANDLE f = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    DWORD put = 0;
+    BOOL ok = WriteFile(f, g_usageText, (DWORD)len, &put, NULL) && put == (DWORD)len;
+    ok = FlushFileBuffers(f) && ok;
+    CloseHandle(f);
+    if (ok && MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        g_usageDirty = FALSE;
+    else
+        DeleteFileW(tmp);
+}
+
+static void ClearUsage(void)
+{
+    wchar_t path[MAX_PATH];
+    Usage_Clear(&g_usage);
+    g_usageDirty = FALSE;
+    if (UsagePath(path, MAX_PATH, FALSE)) DeleteFileW(path);
+}
+
 /* ------------------------------------------------------------------------- */
 /* Globals for the window                                                    */
 /* ------------------------------------------------------------------------- */
@@ -414,6 +523,9 @@ static UINT  g_dpi = 96;
 static HFONT g_font;
 static int   g_w, g_h, g_padX, g_padY, g_lineStep, g_lineH;
 static int   g_arrowW, g_numW, g_unitW, g_gapA, g_gapU, g_rowW, g_colGap;
+static int   g_uLabelW, g_uUnitW, g_usageW, g_sepW;   /* data usage column (0 wide when off) */
+
+static BOOL UsageOnWidget(void) { return g_s.usageTrack && g_s.usageShow; }
 
 static int S(int v) { return MulDiv(v, (int)g_dpi, 96); }
 
@@ -471,6 +583,20 @@ static void ComputeLayout(void)
         GetTextExtentPoint32W(hdc, units[i], (int)wcslen(units[i]), &sz);
         if (sz.cx > g_unitW) g_unitW = sz.cx;
     }
+
+    /* data usage column: "Today 1.25 GB" over "7 days 8.40 GB" (one row: today only) */
+    static const wchar_t *amountUnits[] = { L"KB", L"MB", L"GB", L"TB" };
+    g_uUnitW = 0;
+    for (int i = 0; i < 4; i++) {
+        GetTextExtentPoint32W(hdc, amountUnits[i], 2, &sz);
+        if (sz.cx > g_uUnitW) g_uUnitW = sz.cx;
+    }
+    GetTextExtentPoint32W(hdc, L"Today", 5, &sz);
+    g_uLabelW = sz.cx;
+    if (!g_s.oneLine) {
+        GetTextExtentPoint32W(hdc, L"7 days", 6, &sz);
+        if (sz.cx > g_uLabelW) g_uLabelW = sz.cx;
+    }
     SelectObject(hdc, old);
     ReleaseDC(NULL, hdc);
 
@@ -481,13 +607,15 @@ static void ComputeLayout(void)
     g_colGap   = S(12);
     g_padX     = S(9);
     g_rowW     = g_arrowW + g_gapA + g_numW + g_gapU + g_unitW;
+    g_sepW     = UsageOnWidget() ? S(9) * 2 + 1 : 0;                  /* gap, divider line, gap */
+    g_usageW   = UsageOnWidget() ? g_uLabelW + S(6) + g_numW + g_gapU + g_uUnitW : 0;
     if (g_s.oneLine) {
         g_padY = S(4);
-        g_w = 2 * g_padX + 2 * g_rowW + g_colGap;
+        g_w = 2 * g_padX + 2 * g_rowW + g_colGap + g_sepW + g_usageW;
         g_h = 2 * g_padY + g_lineH;
     } else {
         g_padY = S(2);
-        g_w = 2 * g_padX + g_rowW;
+        g_w = 2 * g_padX + g_rowW + g_sepW + g_usageW;
         g_h = 2 * g_padY + g_lineStep + g_lineH;
     }
 }
@@ -515,6 +643,26 @@ static void DrawRow(HDC dc, int x, int y, BOOL down, double rate, COLORREF arrow
 
     SetTextColor(dc, unitCol);
     TextOutW(dc, x + g_arrowW + g_gapA + g_numW + g_gapU, y, unit, (int)wcslen(unit));
+}
+
+static void DrawUsageRow(HDC dc, int x, int y, const wchar_t *label, ULONG64 bytes,
+                         COLORREF labelCol, COLORREF numCol, COLORREF unitCol)
+{
+    wchar_t num[32];
+    const wchar_t *unit;
+    SIZE sz;
+    FormatAmount(bytes, num, 32, &unit);
+
+    SetTextColor(dc, labelCol);
+    TextOutW(dc, x, y, label, (int)wcslen(label));
+
+    int nx = x + g_uLabelW + S(6), len = (int)wcslen(num);
+    GetTextExtentPoint32W(dc, num, len, &sz);
+    SetTextColor(dc, numCol);
+    TextOutW(dc, nx + g_numW - sz.cx, y, num, len);
+
+    SetTextColor(dc, unitCol);
+    TextOutW(dc, nx + g_numW + g_gapU, y, unit, (int)wcslen(unit));
 }
 
 static void Paint(HWND hwnd)
@@ -554,6 +702,21 @@ static void Paint(HWND hwnd)
     } else {
         DrawRow(mem, g_padX, g_padY, TRUE, g_down, downCol, numCol, unitCol);
         DrawRow(mem, g_padX, g_padY + g_lineStep, FALSE, g_up, upCol, numCol, unitCol);
+    }
+    if (UsageOnWidget()) {
+        int32_t today = Today();
+        ULONG64 d1, u1, d7, u7;
+        Usage_GetDay(&g_usage, today, &d1, &u1);
+        Usage_Sum(&g_usage, today - 6, today, &d7, &u7);
+        int sepX = rc.right - g_padX - g_usageW - g_sepW / 2 - 1;
+        RECT line = { sepX, S(6), sepX + 1, rc.bottom - S(6) };
+        HBRUSH lineBrush = CreateSolidBrush(border);
+        FillRect(mem, &line, lineBrush);
+        DeleteObject(lineBrush);
+        int ux = rc.right - g_padX - g_usageW;
+        DrawUsageRow(mem, ux, g_padY, L"Today", d1 + u1, unitCol, numCol, unitCol);
+        if (!g_s.oneLine)
+            DrawUsageRow(mem, ux, g_padY + g_lineStep, L"7 days", d7 + u7, unitCol, numCol, unitCol);
     }
     SelectObject(mem, oldFont);
 
@@ -758,9 +921,23 @@ static void TrayUpdate(void)
     FormatRate(g_up, up, 32, &uu);
     FormatBytes(g_totalDown, td, 32);
     FormatBytes(g_totalUp, tu, 32);
-    fmtw(g_nid.szTip, ARRAYSIZE(g_nid.szTip),
-         L"Download: %ls %ls\nUpload: %ls %ls\nThis session: " ARROW_DN L" %ls  " ARROW_UP L" %ls",
-         dn, du, up, uu, td, tu);
+    if (g_s.usageTrack) {
+        wchar_t day[32], week[32];
+        int32_t today = Today();
+        ULONG64 d1, u1, d7, u7;
+        Usage_GetDay(&g_usage, today, &d1, &u1);
+        Usage_Sum(&g_usage, today - 6, today, &d7, &u7);
+        FormatAmountText(d1 + u1, day, 32);
+        FormatAmountText(d7 + u7, week, 32);
+        fmtw(g_nid.szTip, ARRAYSIZE(g_nid.szTip),
+             L"Download: %ls %ls\nUpload: %ls %ls\nThis session: " ARROW_DN L" %ls  " ARROW_UP L" %ls\n"
+             L"Today: %ls   Last 7 days: %ls",
+             dn, du, up, uu, td, tu, day, week);
+    } else {
+        fmtw(g_nid.szTip, ARRAYSIZE(g_nid.szTip),
+             L"Download: %ls %ls\nUpload: %ls %ls\nThis session: " ARROW_DN L" %ls  " ARROW_UP L" %ls",
+             dn, du, up, uu, td, tu);
+    }
     g_nid.uFlags = NIF_TIP | NIF_SHOWTIP;
     Shell_NotifyIconW(NIM_MODIFY, &g_nid);
 }
@@ -784,6 +961,408 @@ static void TrayWelcome(void)
                     ? L"Drag the widget anywhere. Right-click it, or this tray icon, for options. "
                       L"It keeps itself up to date automatically (you can change this under Updates)."
                     : L"Drag the widget anywhere. Right-click it, or this tray icon, for options.");
+}
+
+/* ------------------------------------------------------------------------- */
+/* Data usage statistics window                                              */
+/* ------------------------------------------------------------------------- */
+
+#define CHART_DAYS 30
+#define USAGE_WND_W 700     /* client size at 96 DPI */
+#define USAGE_WND_H 476
+
+static HWND  g_uWnd;
+static UINT  g_uDpi = 96;
+static int   g_uSel = CHART_DAYS - 1;      /* highlighted bar: 0 = oldest day, CHART_DAYS - 1 = today */
+static HFONT g_uFontTitle, g_uFontBig, g_uFontBold, g_uFontSmall;
+static RECT  g_uPlot;                      /* the bar area, remembered for mouse hit tests */
+
+static int US(int v) { return MulDiv(v, (int)g_uDpi, 96); }
+
+static HFONT UsageFont(int tenthsPt, int weight)
+{
+    return CreateFontW(-MulDiv(tenthsPt, (int)g_uDpi, 720), 0, 0, 0, weight, FALSE, FALSE, FALSE,
+                       DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                       DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+}
+
+static void UsageFonts(BOOL create)
+{
+    HFONT *all[] = { &g_uFontTitle, &g_uFontBig, &g_uFontBold, &g_uFontSmall };
+    for (int i = 0; i < 4; i++)
+        if (*all[i]) { DeleteObject(*all[i]); *all[i] = NULL; }
+    if (!create) return;
+    g_uFontTitle = UsageFont(150, FW_SEMIBOLD);
+    g_uFontBig   = UsageFont(160, FW_SEMIBOLD);
+    g_uFontBold  = UsageFont(100, FW_SEMIBOLD);
+    g_uFontSmall = UsageFont(90, FW_NORMAL);
+}
+
+static void UsageTitleBar(HWND hwnd)
+{
+    BOOL dark = IsDark();
+    DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &dark, sizeof(dark));
+}
+
+static void FillColor(HDC dc, const RECT *r, COLORREF c)
+{
+    HBRUSH b = CreateSolidBrush(c);
+    FillRect(dc, r, b);
+    DeleteObject(b);
+}
+
+/* Draws text and returns its width. align is TA_LEFT, TA_RIGHT or TA_CENTER. */
+static int DrawTextAt(HDC dc, HFONT f, COLORREF c, int x, int y, const wchar_t *s, UINT align)
+{
+    SIZE sz = { 0, 0 };
+    int len = (int)wcslen(s);
+    SelectObject(dc, f);
+    SetTextColor(dc, c);
+    SetTextAlign(dc, align | TA_TOP | TA_NOUPDATECP);
+    TextOutW(dc, x, y, s, len);
+    GetTextExtentPoint32W(dc, s, len, &sz);
+    return sz.cx;
+}
+
+static void RoundBox(HDC dc, const RECT *r, int radius, COLORREF fill, COLORREF edge)
+{
+    HBRUSH b = CreateSolidBrush(fill);
+    HPEN p = CreatePen(PS_SOLID, 1, edge);
+    HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, p);
+    RoundRect(dc, r->left, r->top, r->right, r->bottom, radius * 2, radius * 2);
+    SelectObject(dc, ob);
+    SelectObject(dc, op);
+    DeleteObject(b);
+    DeleteObject(p);
+}
+
+/* A bar with rounded top corners and a square foot on the baseline. */
+static void DrawBar(HDC dc, const RECT *r, int radius, COLORREF c)
+{
+    int w = r->right - r->left, h = r->bottom - r->top;
+    if (radius * 2 > w) radius = w / 2;
+    if (radius > h) radius = h;
+    HBRUSH b = CreateSolidBrush(c);
+    if (radius > 0) {
+        HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, GetStockObject(NULL_PEN));
+        RoundRect(dc, r->left, r->top, r->right + 1, r->bottom + 1, radius * 2, radius * 2);
+        SelectObject(dc, ob);
+        SelectObject(dc, op);
+        RECT foot = { r->left, r->top + radius, r->right, r->bottom };
+        FillRect(dc, &foot, b);
+    } else {
+        FillRect(dc, r, b);
+    }
+    DeleteObject(b);
+}
+
+/* Axis for the tallest bar: a round step (1, 2, 2.5 or 5 x 10^n) in a unit that suits it. */
+static void NiceScale(ULONG64 maxBytes, double *top, double *step, double *unitBytes, const wchar_t **unit)
+{
+    static const wchar_t *u[] = { L"KB", L"MB", L"GB", L"TB" };
+    double ub = 1024.0, v = (double)maxBytes / ub;
+    int i = 0;
+    while (v >= 1000.0 && i < 3) { v /= 1024.0; ub *= 1024.0; i++; }
+    double rough = v / 4.0, mag = 1.0;
+    if (rough < 0.01) rough = 0.01;
+    while (mag * 10.0 <= rough) mag *= 10.0;           /* power of ten at or below rough */
+    while (mag > rough) mag /= 10.0;
+    double r = rough / mag;
+    double st = (r <= 1.0 ? 1.0 : r <= 2.0 ? 2.0 : r <= 2.5 ? 2.5 : r <= 5.0 ? 5.0 : 10.0) * mag;
+    double q = v / st;
+    ULONG64 n = (ULONG64)q;                            /* round up to whole steps */
+    if ((double)n < q - 1e-9) n++;
+    if (n < 1) n = 1;
+    *step = st * ub;
+    *top = (double)n * st * ub;
+    *unitBytes = ub;
+    *unit = u[i];
+}
+
+static BOOL Whole(double v)
+{
+    double r = (double)(ULONG64)(v + 0.5);
+    return v - r < 1e-6 && r - v < 1e-6;
+}
+
+static void ScaleLabel(double v, const wchar_t *unit, wchar_t *out, size_t n)
+{
+    if (v <= 0)             fmtw(out, n, L"0");
+    else if (Whole(v))      fmtw(out, n, L"%.0f %ls", v, unit);
+    else if (Whole(v * 10)) fmtw(out, n, L"%.1f %ls", v, unit);
+    else                    fmtw(out, n, L"%.2f %ls", v, unit);
+}
+
+static const wchar_t *const kMonths[] = { L"January", L"February", L"March", L"April", L"May", L"June",
+                                          L"July", L"August", L"September", L"October", L"November", L"December" };
+static const wchar_t *const kDays[] = { L"Sunday", L"Monday", L"Tuesday", L"Wednesday",
+                                        L"Thursday", L"Friday", L"Saturday" };
+
+static void UsagePaint(HWND hwnd)
+{
+    PAINTSTRUCT ps;
+    HDC hdc = BeginPaint(hwnd, &ps);
+    RECT rc;
+    GetClientRect(hwnd, &rc);
+    HDC dc = CreateCompatibleDC(hdc);
+    HBITMAP bmp = CreateCompatibleBitmap(hdc, rc.right, rc.bottom);
+    HGDIOBJ oldBmp = SelectObject(dc, bmp);
+    HGDIOBJ oldFont = SelectObject(dc, g_uFontSmall);
+
+    BOOL dark = IsDark();
+    COLORREF bg      = dark ? RGB(30, 31, 36)    : RGB(250, 250, 252);
+    COLORREF card    = dark ? RGB(40, 42, 49)    : RGB(255, 255, 255);
+    COLORREF edge    = dark ? RGB(62, 64, 74)    : RGB(222, 224, 230);
+    COLORREF ink     = dark ? RGB(245, 245, 247) : RGB(24, 24, 27);
+    COLORREF muted   = dark ? RGB(170, 172, 182) : RGB(96, 98, 108);
+    COLORREF grid    = dark ? RGB(50, 52, 60)    : RGB(232, 233, 238);
+    COLORREF band    = dark ? RGB(45, 48, 58)    : RGB(234, 239, 250);
+    COLORREF barCol  = dark ? RGB(79, 142, 240)  : RGB(29, 95, 214);    /* checked against both surfaces */
+    COLORREF downCol = dark ? RGB(74, 222, 128)  : RGB(22, 150, 70);
+    COLORREF upCol   = dark ? RGB(251, 146, 60)  : RGB(224, 90, 10);
+
+    FillColor(dc, &rc, bg);
+    SetBkMode(dc, TRANSPARENT);
+
+    int pad = US(24), y = US(18);
+    int32_t today = Today();
+    int ty, tm, td;
+    Usage_YMDFromDay(today, &ty, &tm, &td);
+
+    DrawTextAt(dc, g_uFontTitle, ink, pad, y, L"Data usage", TA_LEFT);
+    y += US(32);
+    if (g_s.usageTrack)
+        DrawTextAt(dc, g_uFontSmall, muted, pad, y,
+                   L"Counted on this PC while Net Speed Meter is running. The numbers never leave your PC.", TA_LEFT);
+    else
+        DrawTextAt(dc, g_uFontBold, ink, pad, y,
+                   L"Counting is off. To turn it on, right-click the widget and choose Data usage \x203A Count data usage.",
+                   TA_LEFT);
+
+    /* summary cards */
+    y += US(30);
+    static const wchar_t *names[] = { L"Today", L"Last 7 days", L"Last 30 days", L"This month" };
+    int32_t from[4] = { today, today - 6, today - (CHART_DAYS - 1), today - (td - 1) };
+    int gap = US(12), cw = (rc.right - 2 * pad - 3 * gap) / 4, ch = US(86);
+    for (int i = 0; i < 4; i++) {
+        RECT c = { pad + i * (cw + gap), y, pad + i * (cw + gap) + cw, y + ch };
+        RoundBox(dc, &c, US(8), card, edge);
+        ULONG64 dn, up;
+        wchar_t total[32], a[32], b[32];
+        Usage_Sum(&g_usage, from[i], today, &dn, &up);
+        FormatAmountText(dn + up, total, 32);
+        FormatAmountText(dn, a, 32);
+        FormatAmountText(up, b, 32);
+        int x = c.left + US(14);
+        DrawTextAt(dc, g_uFontSmall, muted, x, c.top + US(10), names[i], TA_LEFT);
+        DrawTextAt(dc, g_uFontBig, ink, x, c.top + US(28), total, TA_LEFT);
+        int sy = c.top + US(60);
+        x += DrawTextAt(dc, g_uFontSmall, downCol, x, sy, ARROW_DN L" ", TA_LEFT);
+        x += DrawTextAt(dc, g_uFontSmall, muted, x, sy, a, TA_LEFT) + US(10);
+        x += DrawTextAt(dc, g_uFontSmall, upCol, x, sy, ARROW_UP L" ", TA_LEFT);
+        DrawTextAt(dc, g_uFontSmall, muted, x, sy, b, TA_LEFT);
+    }
+
+    /* daily totals for the last 30 days: one series, so no legend; details for the chosen day below */
+    y += ch + US(26);
+    DrawTextAt(dc, g_uFontBold, ink, pad, y, L"Daily total, last 30 days", TA_LEFT);
+    y += US(30);
+    RECT plot = { pad + US(58), y, rc.right - pad, y + US(170) };
+    g_uPlot = plot;
+    ULONG64 tot[CHART_DAYS], maxv = 0;
+    for (int i = 0; i < CHART_DAYS; i++) {
+        ULONG64 dn, up;
+        Usage_GetDay(&g_usage, today - (CHART_DAYS - 1) + i, &dn, &up);
+        tot[i] = dn + up;
+        if (tot[i] > maxv) maxv = tot[i];
+    }
+    double slot = (double)(plot.right - plot.left) / CHART_DAYS;
+    if (g_uSel >= 0 && g_uSel < CHART_DAYS) {
+        RECT sb = { plot.left + (int)(g_uSel * slot), plot.top - US(6),
+                    plot.left + (int)((g_uSel + 1) * slot), plot.bottom + US(22) };
+        FillColor(dc, &sb, band);
+    }
+    if (maxv > 0) {
+        double top, step, ub;
+        const wchar_t *unit;
+        NiceScale(maxv, &top, &step, &ub, &unit);
+        int ticks = (int)(top / step + 0.5);
+        for (int k = 0; k <= ticks; k++) {
+            int gy = plot.bottom - (int)((plot.bottom - plot.top) * (k * step / top) + 0.5);
+            RECT gl = { plot.left, gy, plot.right, gy + 1 };
+            FillColor(dc, &gl, k == 0 ? edge : grid);
+            wchar_t lab[32];
+            ScaleLabel(k * step / ub, unit, lab, 32);
+            DrawTextAt(dc, g_uFontSmall, muted, plot.left - US(10), gy - US(8), lab, TA_RIGHT);
+        }
+        int bw = (int)(slot * 0.62);
+        if (bw > US(24)) bw = US(24);
+        if (bw < 2) bw = 2;
+        for (int i = 0; i < CHART_DAYS; i++) {
+            if (!tot[i]) continue;
+            int h = (int)((plot.bottom - plot.top) * ((double)tot[i] / top) + 0.5);
+            if (h < US(2)) h = US(2);
+            int cx = plot.left + (int)(slot * i + slot / 2);
+            RECT b = { cx - bw / 2, plot.bottom - h, cx - bw / 2 + bw, plot.bottom };
+            DrawBar(dc, &b, US(4), barCol);
+        }
+    } else {
+        RECT gl = { plot.left, plot.bottom, plot.right, plot.bottom + 1 };
+        FillColor(dc, &gl, edge);
+        DrawTextAt(dc, g_uFontSmall, muted, (plot.left + plot.right) / 2, (plot.top + plot.bottom) / 2 - US(8),
+                   g_s.usageTrack ? L"Nothing counted yet. Each day's total appears here."
+                                  : L"No saved history.", TA_CENTER);
+    }
+    for (int i = 1; i < CHART_DAYS; i += 7) {                /* a date every week, ending with today */
+        wchar_t lab[24];
+        int yy, mm, dd;
+        Usage_YMDFromDay(today - (CHART_DAYS - 1) + i, &yy, &mm, &dd);
+        if (i == CHART_DAYS - 1)                         /* last label ends at the plot's edge */
+            DrawTextAt(dc, g_uFontSmall, muted, plot.right, plot.bottom + US(5), L"Today", TA_RIGHT);
+        else {
+            fmtw(lab, 24, L"%d %.3ls", dd, kMonths[mm - 1]);
+            DrawTextAt(dc, g_uFontSmall, muted, plot.left + (int)(slot * i + slot / 2), plot.bottom + US(5), lab, TA_CENTER);
+        }
+    }
+
+    /* the chosen day, in words */
+    if (g_uSel >= 0 && g_uSel < CHART_DAYS) {
+        int32_t day = today - (CHART_DAYS - 1) + g_uSel;
+        int yy, mm, dd;
+        ULONG64 dn, up;
+        wchar_t when[64], total[32], a[32], b[32];
+        Usage_YMDFromDay(day, &yy, &mm, &dd);
+        Usage_GetDay(&g_usage, day, &dn, &up);
+        if (day == today)          fmtw(when, 64, L"Today, %d %ls:", dd, kMonths[mm - 1]);
+        else if (day == today - 1) fmtw(when, 64, L"Yesterday, %d %ls:", dd, kMonths[mm - 1]);
+        else                       fmtw(when, 64, L"%ls %d %ls:", kDays[Usage_Weekday(day)], dd, kMonths[mm - 1]);
+        FormatAmountText(dn + up, total, 32);
+        FormatAmountText(dn, a, 32);
+        FormatAmountText(up, b, 32);
+        int x = pad, dy = plot.bottom + US(36);
+        x += DrawTextAt(dc, g_uFontBold, ink, x, dy, when, TA_LEFT) + US(8);
+        x += DrawTextAt(dc, g_uFontBold, ink, x, dy, total, TA_LEFT) + US(14);
+        x += DrawTextAt(dc, g_uFontSmall, downCol, x, dy + US(1), ARROW_DN L" ", TA_LEFT);
+        x += DrawTextAt(dc, g_uFontSmall, muted, x, dy + US(1), a, TA_LEFT) + US(10);
+        x += DrawTextAt(dc, g_uFontSmall, upCol, x, dy + US(1), ARROW_UP L" ", TA_LEFT);
+        DrawTextAt(dc, g_uFontSmall, muted, x, dy + US(1), b, TA_LEFT);
+        DrawTextAt(dc, g_uFontSmall, muted, rc.right - pad, dy + US(1),
+                   L"Point at a bar, or use \x2190 \x2192", TA_RIGHT);
+    }
+
+    SelectObject(dc, oldFont);
+    BitBlt(hdc, 0, 0, rc.right, rc.bottom, dc, 0, 0, SRCCOPY);
+    SelectObject(dc, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+    EndPaint(hwnd, &ps);
+}
+
+static void UsageSize(HWND hwnd)
+{
+    DWORD style = (DWORD)GetWindowLongW(hwnd, GWL_STYLE);
+    RECT r = { 0, 0, US(USAGE_WND_W), US(USAGE_WND_H) };
+    AdjustWindowRectExForDpi(&r, style, FALSE, 0, g_uDpi);
+    int w = r.right - r.left, h = r.bottom - r.top;
+    MONITORINFO mi = { sizeof(mi) };
+    GetMonitorInfoW(MonitorFromWindow(g_hwnd, MONITOR_DEFAULTTOPRIMARY), &mi);
+    int x = (mi.rcWork.left + mi.rcWork.right - w) / 2, y = (mi.rcWork.top + mi.rcWork.bottom - h) / 2;
+    SetWindowPos(hwnd, NULL, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+static LRESULT CALLBACK UsageProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    switch (msg) {
+    case WM_CREATE:
+        g_uDpi = GetDpiForWindow(hwnd);
+        if (!g_uDpi) g_uDpi = 96;
+        UsageFonts(TRUE);
+        UsageTitleBar(hwnd);
+        UsageSize(hwnd);
+        return 0;
+
+    case WM_DPICHANGED: {
+        const RECT *r = (const RECT *)lp;
+        g_uDpi = HIWORD(wp);
+        UsageFonts(TRUE);
+        SetWindowPos(hwnd, NULL, r->left, r->top, r->right - r->left, r->bottom - r->top,
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+        InvalidateRect(hwnd, NULL, FALSE);
+        return 0;
+    }
+
+    case WM_PAINT:
+        UsagePaint(hwnd);
+        return 0;
+
+    case WM_ERASEBKGND:
+        return 1;
+
+    case WM_MOUSEMOVE: {
+        int x = (int)(short)LOWORD(lp), y = (int)(short)HIWORD(lp);
+        if (x >= g_uPlot.left && x < g_uPlot.right && y >= g_uPlot.top - US(10) && y < g_uPlot.bottom + US(24)) {
+            int sel = (x - g_uPlot.left) * CHART_DAYS / (g_uPlot.right - g_uPlot.left);
+            if (sel != g_uSel) { g_uSel = sel; InvalidateRect(hwnd, NULL, FALSE); }
+        }
+        return 0;
+    }
+
+    case WM_KEYDOWN: {
+        int sel = g_uSel;
+        if (wp == VK_ESCAPE) { DestroyWindow(hwnd); return 0; }
+        if (wp == VK_LEFT) sel--;
+        else if (wp == VK_RIGHT) sel++;
+        else if (wp == VK_HOME) sel = 0;
+        else if (wp == VK_END) sel = CHART_DAYS - 1;
+        else break;
+        if (sel < 0) sel = 0;
+        if (sel > CHART_DAYS - 1) sel = CHART_DAYS - 1;
+        if (sel != g_uSel) { g_uSel = sel; InvalidateRect(hwnd, NULL, FALSE); }
+        return 0;
+    }
+
+    case WM_DESTROY:
+        UsageFonts(FALSE);
+        g_uWnd = NULL;
+        return 0;
+    }
+    return DefWindowProcW(hwnd, msg, wp, lp);
+}
+
+static void OpenUsageWindow(void)
+{
+    if (g_uWnd) {
+        if (IsIconic(g_uWnd)) ShowWindow(g_uWnd, SW_RESTORE);
+        SetForegroundWindow(g_uWnd);
+        return;
+    }
+    static BOOL registered;
+    if (!registered) {
+        WNDCLASSEXW wc = { sizeof(wc) };
+        wc.lpfnWndProc = UsageProc;
+        wc.hInstance = g_inst;
+        wc.hIcon = g_iconLarge;
+        wc.hIconSm = g_iconSmall;
+        wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
+        wc.lpszClassName = USAGE_CLASS;
+        registered = RegisterClassExW(&wc) != 0;
+        if (!registered) return;
+    }
+    g_uSel = CHART_DAYS - 1;
+    g_uWnd = CreateWindowExW(0, USAGE_CLASS, L"Data usage - " APP_NAME,
+                             WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+                             CW_USEDEFAULT, CW_USEDEFAULT, 200, 200, NULL, NULL, g_inst, NULL);
+    if (!g_uWnd) return;
+    ShowWindow(g_uWnd, SW_SHOW);
+    SetForegroundWindow(g_uWnd);
+}
+
+/* Repaint the statistics window (and its title bar after a theme change) if it is open. */
+static void RefreshUsageWindow(BOOL themeChanged)
+{
+    if (!g_uWnd) return;
+    if (themeChanged) UsageTitleBar(g_uWnd);
+    InvalidateRect(g_uWnd, NULL, FALSE);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -840,10 +1419,13 @@ static void ShowAbout(HWND hwnd)
         L"\x2022  Drag the widget to move it (unless the position is locked).\n"
         L"\x2022  Right-click the widget or the tray icon for options.\n"
         L"\x2022  Left-click the tray icon to show or hide the widget.\n"
-        L"\x2022  Hover over the tray icon to see totals for this session.\n\n"
+        L"\x2022  Hover over the tray icon to see totals for this session.\n"
+        L"\x2022  Optional: count data usage per day (menu \x203A Data usage). Double-click the widget "
+        L"for the last 30 days.\n\n"
         L"Updates: new versions install automatically (change this under Updates).\n\n"
-        L"Privacy: speeds are read from this PC's own network counters. No personal data is "
-        L"sent; the app contacts GitHub only for updates.\n\n"
+        L"Privacy: speeds are read from this PC's own network counters. Data usage totals, if you "
+        L"turn them on, are saved only on this PC. No personal data is sent; the app contacts "
+        L"GitHub only for updates.\n\n"
         L"Copyright \x00A9 2026 " APP_AUTHOR L". Free and open source (MIT License).\n"
         L"Includes open-source parts from mingw-w64 and GCC; see THIRD-PARTY-NOTICES.txt.";
     MessageBoxIndirectW(&p);
@@ -1169,7 +1751,31 @@ static void OnCommand(HWND hwnd, UINT cmd)
     case IDM_LAYOUT_2:   g_s.oneLine = 0; Relayout(hwnd); break;
     case IDM_LAYOUT_1:   g_s.oneLine = 1; Relayout(hwnd); break;
     case IDM_THEME_AUTO: case IDM_THEME_DARK: case IDM_THEME_LIGHT:
-        g_s.theme = (int)(cmd - IDM_THEME_AUTO); InvalidateRect(hwnd, NULL, FALSE); break;
+        g_s.theme = (int)(cmd - IDM_THEME_AUTO); InvalidateRect(hwnd, NULL, FALSE); RefreshUsageWindow(TRUE); break;
+    case IDM_USAGE_TRACK:
+        g_s.usageTrack = !g_s.usageTrack;
+        if (g_s.usageTrack)
+            ShowBalloon(BALLOON_INFO, L"Data usage is on",
+                        L"Net Speed Meter now counts the data this PC downloads and uploads while it runs. "
+                        L"For the last 30 days, right-click the widget and choose Data usage \x203A Statistics. "
+                        L"The numbers stay on this PC.");
+        else
+            SaveUsage();
+        if (g_s.usageShow) Relayout(hwnd);
+        TrayUpdate();
+        RefreshUsageWindow(FALSE);
+        break;
+    case IDM_USAGE_SHOW:  g_s.usageShow = !g_s.usageShow; Relayout(hwnd); break;
+    case IDM_USAGE_STATS: OpenUsageWindow(); break;
+    case IDM_USAGE_CLEAR:
+        if (MessageBoxW(hwnd, L"Delete all saved data usage history? This can't be undone.", APP_NAME,
+                        MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST) == IDYES) {
+            ClearUsage();
+            InvalidateRect(hwnd, NULL, FALSE);
+            TrayUpdate();
+            RefreshUsageWindow(FALSE);
+        }
+        break;
     case IDM_TASKBAR:    MoveToTaskbar(hwnd); break;
     case IDM_RESETPOS:   g_s.showWidget = 1; ResetPosition(hwnd); GuardTick(hwnd); break;
     case IDM_RESETTOTALS: g_totalDown = g_totalUp = 0; TrayUpdate(); break;
@@ -1266,6 +1872,15 @@ static void ShowMenu(HWND hwnd)
     AppendMenuW(m, MF_POPUP, (UINT_PTR)mo, L"Opacity");
 
     AppendMenuW(m, MF_POPUP, (UINT_PTR)BuildAdapterMenu(), L"Network adapter");
+
+    HMENU md = CreatePopupMenu();
+    AddCheck(md, IDM_USAGE_TRACK, L"Count data usage", g_s.usageTrack);
+    AppendMenuW(md, MF_STRING | (g_s.usageShow ? MF_CHECKED : MF_UNCHECKED) | (g_s.usageTrack ? 0 : MF_GRAYED),
+                IDM_USAGE_SHOW, L"Show today and last 7 days on the widget");
+    AppendMenuW(md, MF_SEPARATOR, 0, NULL);
+    AppendMenuW(md, MF_STRING, IDM_USAGE_STATS, L"Statistics\x2026");
+    AppendMenuW(md, MF_STRING | (g_usage.n ? 0 : MF_GRAYED), IDM_USAGE_CLEAR, L"Clear history\x2026");
+    AppendMenuW(m, MF_POPUP, (UINT_PTR)md, L"Data usage");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, IDM_TASKBAR, L"Move onto taskbar");
     AppendMenuW(m, MF_STRING, IDM_RESETPOS, L"Reset position");
@@ -1335,6 +1950,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (IsWindowVisible(hwnd)) InvalidateRect(hwnd, NULL, FALSE);
             if (!g_trayAdded) TrayAdd(hwnd);   /* tray not ready at logon? keep trying */
             TrayUpdate();
+            RefreshUsageWindow(FALSE);
+            if (g_usageDirty && ++g_usageSaveTick >= USAGE_SAVE_EVERY) SaveUsage();
         } else if (wp == TIMER_GUARD) {
             GuardTick(hwnd);
         } else if (wp == TIMER_UPDATE) {
@@ -1361,6 +1978,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
     case WM_NCLBUTTONDBLCLK:
     case WM_LBUTTONDBLCLK:
+        if (g_s.usageTrack) OpenUsageWindow();   /* double-click: data usage statistics */
         return 0;
 
     case WM_NCRBUTTONDOWN:          /* don't let Windows start its title-bar right-click handling */
@@ -1411,6 +2029,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             g_systemLight = ReadSystemLight();
             EnableDarkMenus();                 /* menus follow the new dark/light setting */
             InvalidateRect(hwnd, NULL, FALSE);
+            RefreshUsageWindow(TRUE);
         } else if (wp == SPI_SETWORKAREA) {
             EnsureOnScreen(hwnd);
         }
@@ -1459,9 +2078,14 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         SaveSettings();
         return 0;
 
+    case WM_POWERBROADCAST:
+        if (wp == PBT_APMSUSPEND) SaveUsage();   /* going to sleep: keep today's count safe */
+        return TRUE;
+
     case WM_ENDSESSION:
         if (wp) {
             SaveSettings();
+            SaveUsage();
             if (lp & ENDSESSION_CLOSEAPP)      /* an installer/updater asked us to close */
                 DestroyWindow(hwnd);
         }
@@ -1470,6 +2094,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_DESTROY:
         KillTimer(hwnd, TIMER_SAMPLE);
         KillTimer(hwnd, TIMER_GUARD);
+        SaveUsage();
+        if (g_uWnd) DestroyWindow(g_uWnd);
         if (g_trayAdded) {
             g_nid.uFlags = 0;
             Shell_NotifyIconW(NIM_DELETE, &g_nid);
@@ -1528,6 +2154,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR cmdLine, int nShow)
     QueryPerformanceFrequency(&g_freq);
     g_firstRun = !LoadSettings();
     g_systemLight = ReadSystemLight();
+    LoadUsage();
 
     /* v1.3: automatic updates become the default. Keep an explicit "no" from the installer. */
     if (g_settingsVersion < 2) {
@@ -1556,6 +2183,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR cmdLine, int nShow)
     wc.hIconSm = g_iconSmall;
     wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
     wc.lpszClassName = WND_CLASS;
+    wc.style = CS_DBLCLKS;
     RegisterClassExW(&wc);
 
     DWORD ex = WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE | (g_s.topMost ? WS_EX_TOPMOST : 0);

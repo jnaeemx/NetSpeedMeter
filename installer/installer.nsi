@@ -241,4 +241,9 @@ Section "Uninstall"
   DeleteRegValue HKCU "${APPROVED_KEY}" "NetSpeedMeter"
   DeleteRegKey   HKCU "${SETTINGS_KEY}"
   DeleteRegKey   HKCU "${UNINST_KEY}"
+
+  ; data usage history (only there if the user turned the counter on)
+  Delete "$LOCALAPPDATA\NetSpeedMeter\usage.csv"
+  Delete "$LOCALAPPDATA\NetSpeedMeter\usage.csv.tmp"
+  RMDir  "$LOCALAPPDATA\NetSpeedMeter"
 SectionEnd

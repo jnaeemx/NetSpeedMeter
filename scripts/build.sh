@@ -75,10 +75,10 @@ build_exe() {
     "$CC" -std=c11 -O2 -s -municode -mwindows \
         -Wall -Wextra -Wno-missing-field-initializers -Werror=implicit-function-declaration \
         -I"$BUILD" -I"$ROOT/src" \
-        "$ROOT/src/main.c" "$ROOT/src/update.c" "$BUILD/app.res.o" \
+        "$ROOT/src/main.c" "$ROOT/src/update.c" "$ROOT/src/usage.c" "$BUILD/app.res.o" \
         -o "$BUILD/NetSpeedMeter.exe" \
         -static -static-libgcc \
-        -lwinhttp -lbcrypt -lversion -liphlpapi -lcomctl32 -lshell32 -ladvapi32 -lgdi32 -luser32
+        -lwinhttp -lbcrypt -lversion -liphlpapi -lcomctl32 -lshell32 -ldwmapi -ladvapi32 -lgdi32 -luser32
     ls -l "$BUILD/NetSpeedMeter.exe"
 }
 

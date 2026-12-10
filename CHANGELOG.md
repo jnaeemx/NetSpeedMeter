@@ -9,6 +9,11 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+### Added
+- **Data usage (optional, off by default).** Turn it on with right-click › Data usage › Count data usage. The widget then shows how much data this PC used today and in the last 7 days, next to the speeds. The tray icon's tooltip shows the same totals.
+- **Data usage window**, opened from Data usage › Statistics or by double-clicking the widget. It shows today, the last 7 days, the last 30 days and this month (download and upload), and a chart of each day's total for the last 30 days. Point at a bar, or use the arrow keys, to see that day's numbers.
+- The totals are counted while the app is running and saved only on this PC, in `%LOCALAPPDATA%\NetSpeedMeter\usage.csv` (a plain CSV file you can open in Excel). Data usage › Clear history deletes them, and uninstalling removes them too.
+
 ## [1.3.2] - 2026-12-09
 
 ### Added

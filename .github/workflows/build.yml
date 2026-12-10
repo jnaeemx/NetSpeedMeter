@@ -30,6 +30,9 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -DNSM_PARSE_ONLY -Isrc \
             tests/test_update.c src/update.c -o "$RUNNER_TEMP/test_update"
           "$RUNNER_TEMP/test_update"
+          cc -std=c11 -Wall -Wextra -Werror -Isrc \
+            tests/test_usage.c src/usage.c -o "$RUNNER_TEMP/test_usage"
+          "$RUNNER_TEMP/test_usage"
 
       - name: Build app, installer and portable zip
         run: bash scripts/build.sh all
