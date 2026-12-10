@@ -835,6 +835,15 @@ static BOOL IsShellWindow(HWND w)
         L"SearchUI.exe", L"ShellExperienceHost.exe", L"ShellHost.exe", L"TextInputHost.exe",
         L"Widgets.exe", L"LockApp.exe"
     };
+    static const wchar_t *classes[] = {     /* the same screens, recognised by their window class */
+        L"Windows.UI.Core.CoreWindow", L"XamlExplorerHostIslandWindow", L"TopLevelWindowForOverflowXamlIsland",
+        L"Shell_InputSwitchTopLevelWindow", L"ControlCenterWindow", L"NotifyIconOverflowWindow"
+    };
+    wchar_t cls[64] = { 0 };
+    GetClassNameW(w, cls, 64);
+    for (size_t i = 0; i < ARRAYSIZE(classes); i++)
+        if (!wcscmp(cls, classes[i])) return TRUE;
+
     DWORD pid = 0;
     GetWindowThreadProcessId(w, &pid);
     HANDLE p = pid ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid) : NULL;

@@ -9,6 +9,9 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+### Fixed
+- The Start menu, search and the other Windows panels are now also recognised by their window type, so the widget stays visible while they are open even when Windows doesn't let the app see which program they belong to.
+
 ## [1.4.3] - 2026-12-10
 
 ### Fixed
