@@ -14,15 +14,17 @@ param(
 
 $ErrorActionPreference = 'Stop'
 trap {
-    Write-Output "::error title=Windows check::$($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"
+    [Console]::WriteLine("::error title=Windows check::$($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))")
     exit 1
 }
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Exe = (Resolve-Path $Exe).Path
 $Out = (Resolve-Path $Out).Path
 $script:failed = 0
-function Note([string] $msg) { Write-Output "::notice title=Windows check::$msg" }
-function Fail([string] $msg) { Write-Output "::error title=Windows check::$msg"; $script:failed++ }
+# Written straight to the log (Write-Output inside a function would become its return value).
+function Note([string] $msg) { [Console]::WriteLine("::notice title=Windows check::$msg") }
+function Warn([string] $msg) { [Console]::WriteLine("::warning title=Windows check::$msg") }
+function Fail([string] $msg) { [Console]::WriteLine("::error title=Windows check::$msg"); $script:failed++ }
 
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
 using System;
@@ -104,6 +106,32 @@ function Check-UsageWindow([IntPtr] $widget, [string] $name, [int[]] $barColor) 
     else { Note "$name - chart: $bars bar pixels." }
     [Win]::PostMessage($u, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     Start-Sleep -Milliseconds 500
+}
+
+# --- The app calls Windows Runtime methods by their place in each interface. ----
+# Check those places and the interface IDs against the Windows SDK on this runner.
+$expected = [ordered] @{
+    'INetworkInformationStatics' = @('5074f851-950d-4165-9c15-365619481eea', @{ 6 = 'GetConnectionProfiles' })
+    'IConnectionProfile'         = @('71ba143c-598e-49d0-84eb-8febaedcc195', @{ 6 = 'get_ProfileName' })
+    'IConnectionProfile2'        = @('e2045145-4c9f-400c-9150-7ec7d6e2888a', @{ 13 = 'GetNetworkUsageAsync' })
+    'INetworkUsage'              = @('49da8fce-9985-4927-bf5b-072b5c65f8d9', @{ 6 = 'get_BytesSent'; 7 = 'get_BytesReceived' })
+}
+$hdr = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Include\*\winrt\windows.networking.connectivity.h' -ErrorAction SilentlyContinue |
+       Sort-Object FullName -Descending | Select-Object -First 1
+if (-not $hdr) { Warn 'Windows SDK header not found on this runner; interface layout not checked.' }
+else {
+    $text = Get-Content $hdr.FullName -Raw
+    foreach ($name in $expected.Keys) {
+        $iid, $methods = $expected[$name]
+        $m = [regex]::Match($text, "typedef struct __x_ABI_CWindows_CNetworking_CConnectivity_C${name}Vtbl\s*\{(.*?)END_INTERFACE", 'Singleline')
+        if (-not $m.Success) { Fail "SDK: no vtable found for $name."; continue }
+        $order = @([regex]::Matches($m.Groups[1].Value, '\(\s*STDMETHODCALLTYPE\s*\*\s*(\w+)\s*\)') | ForEach-Object { $_.Groups[1].Value })
+        foreach ($i in $methods.Keys) {
+            if ($order[$i] -ne $methods[$i]) { Fail "SDK: $name slot $i is $($order[$i]), the app expects $($methods[$i])." }
+        }
+        if ($text -notmatch ('MIDL_INTERFACE\("' + $iid + '"\)\s*' + $name + '\b')) { Fail "SDK: the ID of $name is not $iid." }
+    }
+    Note "Interface layout and IDs match the Windows SDK ($($hdr.Directory.Parent.Name))."
 }
 
 # --- What Windows itself reports (the same API, through PowerShell) -------------
@@ -190,7 +218,7 @@ elseif ($hr -ne 0) {
     $code = '0x{0:X8}' -f $hr
     Note "The app: $profiles networks, error $code at step $step."
     if ($null -ne $winToday) { Fail "The app could not read Windows' records (error $code), but PowerShell could." }
-    else { Write-Output "::warning title=Windows check::Windows' data usage records are not available on this runner (app error $code)." }
+    else { Warn "Windows' data usage records are not available on this runner (app error $code); the app shows a message instead." }
 } else {
     $appToday = [uint64] [int64] [Win]::GetProp($w, 'NetSpeedMeter.UsageToday')
     Note ("The app read Windows' records: {0} networks, today {1:N1} MB." -f $profiles, ($appToday / 1MB))

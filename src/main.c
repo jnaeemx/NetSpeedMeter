@@ -1152,8 +1152,14 @@ static void UsagePaint(HWND hwnd)
         DrawTextAt(dc, g_uFontSmall, muted, pad, y, L"Reading Windows' data usage records\x2026", TA_LEFT);
     else {
         wchar_t why[160];
-        fmtw(why, ARRAYSIZE(why), L"Windows' data usage records can't be read on this PC (error 0x%08lX).",
-             (unsigned long)g_usageHr);
+        HRESULT h = g_usageHr;
+        if (h == E_NOTIMPL || h == REGDB_E_CLASSNOTREG || h == HRESULT_FROM_WIN32(ERROR_SERVICE_DISABLED) ||
+            h == HRESULT_FROM_WIN32(ERROR_SERVICE_DOES_NOT_EXIST))
+            fmtw(why, ARRAYSIZE(why), L"This copy of Windows isn't keeping data usage records "
+                 L"(its Data Usage service is off or missing).");
+        else
+            fmtw(why, ARRAYSIZE(why), L"Windows' data usage records can't be read on this PC (error 0x%08lX).",
+                 (unsigned long)h);
         DrawTextAt(dc, g_uFontBold, ink, pad, y, why, TA_LEFT);
     }
 
