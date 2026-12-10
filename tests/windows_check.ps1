@@ -49,6 +49,10 @@ public static class Win {
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+    public static void Key(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2 /* KEYUP */, UIntPtr.Zero); }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder sb, int n);
+    public static string ClassOf(IntPtr h) { var sb = new System.Text.StringBuilder(128); GetClassName(h, sb, 128); return sb.ToString(); }
     [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int ht, bool repaint);
     [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
@@ -126,7 +130,7 @@ function Stop-App($p) {
 }
 
 # Opens the Data usage window the way a double-click on the widget does, then checks and captures it.
-function Check-UsageWindow([IntPtr] $widget, [string] $name, [int[]] $barColor) {
+function Check-UsageWindow([IntPtr] $widget, [string] $name, [int[]] $barColor, [string] $widgetText) {
     [Win]::PostMessage($widget, 0x0203 <# WM_LBUTTONDBLCLK #>, [IntPtr] 1, [IntPtr] ((10 -shl 16) -bor 10)) | Out-Null
     Start-Sleep -Seconds 2
     $u = [Win]::Find('NetSpeedMeterUsage')
@@ -135,7 +139,7 @@ function Check-UsageWindow([IntPtr] $widget, [string] $name, [int[]] $barColor) 
     $bmp = [Win]::Capture($u)
     $bmp.Save((Join-Path $Out "$name-data-usage.png"), [System.Drawing.Imaging.ImageFormat]::Png)
     $bars = [Win]::CountColor($bmp, $barColor[0], $barColor[1], $barColor[2], 3)
-    Note "$name - Data usage window $($c.Right) x $($c.Bottom) px (DPI $([Win]::GetDpiForWindow($u))), chart: $bars bar pixels."
+    Note "$name - $widgetText; Data usage window $($c.Right) x $($c.Bottom) px (DPI $([Win]::GetDpiForWindow($u))), chart: $bars bar pixels."
     if ($script:expectBars -and $bars -lt 20) { Fail "$name - the chart shows no bars although Windows recorded data use." }
     [Win]::PostMessage($u, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     Start-Sleep -Milliseconds 500
@@ -239,7 +243,7 @@ $w = [Win]::Find('NetSpeedMeterWidget')
 if ($w -eq [IntPtr]::Zero) { Fail 'The widget did not appear.'; exit 1 }
 $r = Get-Rect $w
 $wideW = $r.Right - $r.Left
-Note "Light, two rows, data usage on - widget $wideW x $($r.Bottom - $r.Top) px."
+$lightText = "two rows with data usage: widget $wideW x $($r.Bottom - $r.Top) px"
 
 $hr = Wait-AppUsage $w
 $profiles = [int64] [Win]::GetProp($w, 'NetSpeedMeter.UsageProfiles') - 1
@@ -264,7 +268,7 @@ elseif ($hr -ne 0) {
 }
 Start-Sleep -Seconds 1
 [Win]::Capture($w).Save((Join-Path $Out 'light-two-rows-widget.png'), [System.Drawing.Imaging.ImageFormat]::Png)
-Check-UsageWindow $w 'light' @(29, 95, 214)
+Check-UsageWindow $w 'light' @(29, 95, 214) $lightText
 Stop-App $p
 
 # --- 2. dark theme, one row ---------------------------------------------------
@@ -274,9 +278,9 @@ $w = [Win]::Find('NetSpeedMeterWidget')
 Wait-AppUsage $w | Out-Null
 Start-Sleep -Seconds 1
 $r = Get-Rect $w
-Note "Dark, one row, data usage on - widget $($r.Right - $r.Left) x $($r.Bottom - $r.Top) px."
+$darkText = "one row with data usage: widget $($r.Right - $r.Left) x $($r.Bottom - $r.Top) px"
 [Win]::Capture($w).Save((Join-Path $Out 'dark-one-row-widget.png'), [System.Drawing.Imaging.ImageFormat]::Png)
-Check-UsageWindow $w 'dark' @(79, 142, 240)
+Check-UsageWindow $w 'dark' @(79, 142, 240) $darkText
 Stop-App $p
 
 # --- 3. data usage off the widget: as narrow as before --------------------------
@@ -341,6 +345,44 @@ else {
           $after.Max, $after.All, $after.Fg, $before.Max, $before.All)
     if ($after.Max -gt 60) { Fail "The widget stays hidden behind the taskbar for $($after.Max) ms after a click." }
 }
+
+# --- 5. the Start menu must not hide the widget; a full-screen app still does ---
+Add-Type -AssemblyName System.Windows.Forms
+function Test-StartAndFullScreen([string] $exePath) {
+    Set-Settings @{ HideFullscreen = 1; ShowUsage = 0; OneLine = 1; TopMost = 1; ShowWidget = 1 }
+    $p = Start-Process -FilePath $exePath -PassThru
+    Start-Sleep -Seconds 3
+    $w = [Win]::Find('NetSpeedMeterWidget')
+    [Win]::Key(0x5B)                                   # Windows key: open Start
+    Start-Sleep -Milliseconds 1500
+    $startCls = [Win]::ClassOf([Win]::GetForegroundWindow())
+    $withStart = [Win]::IsWindowVisible($w)
+    [Win]::Key(0x1B)                                   # Esc: close it
+    Start-Sleep -Milliseconds 1000
+
+    $f = New-Object System.Windows.Forms.Form           # a borderless window covering the screen
+    $f.FormBorderStyle = 'None'
+    $f.StartPosition = 'Manual'
+    $f.Bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $f.BackColor = [System.Drawing.Color]::Black
+    $f.Show()
+    $f.Activate()
+    for ($i = 0; $i -lt 15; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
+    $fsFront = [Win]::GetForegroundWindow() -eq $f.Handle
+    $withFs = [Win]::IsWindowVisible($w)
+    $f.Close()
+    $f.Dispose()
+    Stop-App $p
+    return [pscustomobject] @{ StartCls = $startCls; WithStart = $withStart; FsFront = $fsFront; WithFs = $withFs }
+}
+$old2 = Test-StartAndFullScreen $old
+$new2 = Test-StartAndFullScreen $Exe
+$show = { param($v) if ($v) { 'shown' } else { 'hidden' } }
+Note ("Start menu open ({0} in front): widget {1} now, {2} in the released version. Full-screen window {3}: widget {4} now, {5} before." -f `
+      $new2.StartCls, (& $show $new2.WithStart), (& $show $old2.WithStart),
+      $(if ($new2.FsFront) { 'in front' } else { 'not in front' }), (& $show $new2.WithFs), (& $show $old2.WithFs))
+if (-not $new2.WithStart) { Fail 'The widget hides while the Start menu is open.' }
+if ($new2.FsFront -and $new2.WithFs) { Fail 'The widget stays visible over a full-screen window.' }
 
 if ($script:failed) { Write-Output "$($script:failed) check(s) failed"; exit 1 }
 Write-Output 'All Windows checks passed'

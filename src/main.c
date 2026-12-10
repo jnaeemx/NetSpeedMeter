@@ -825,6 +825,32 @@ static void MoveToTaskbar(HWND hwnd)
 /* Visibility guard: full-screen apps and staying above the taskbar          */
 /* ------------------------------------------------------------------------- */
 
+/* Windows' own screens: the Start menu, search, notifications and quick settings are
+   full-screen (mostly see-through) windows, but they are not full-screen apps, and
+   the widget on the taskbar must stay visible while they are open. */
+static BOOL IsShellWindow(HWND w)
+{
+    static const wchar_t *hosts[] = {
+        L"explorer.exe", L"StartMenuExperienceHost.exe", L"SearchHost.exe", L"SearchApp.exe",
+        L"SearchUI.exe", L"ShellExperienceHost.exe", L"ShellHost.exe", L"TextInputHost.exe",
+        L"Widgets.exe", L"LockApp.exe"
+    };
+    DWORD pid = 0;
+    GetWindowThreadProcessId(w, &pid);
+    HANDLE p = pid ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid) : NULL;
+    if (!p) return FALSE;
+    wchar_t path[MAX_PATH];
+    DWORD n = MAX_PATH;
+    BOOL ok = QueryFullProcessImageNameW(p, 0, path, &n);
+    CloseHandle(p);
+    if (!ok) return FALSE;
+    const wchar_t *name = wcsrchr(path, L'\\');
+    name = name ? name + 1 : path;
+    for (size_t i = 0; i < ARRAYSIZE(hosts); i++)
+        if (!_wcsicmp(name, hosts[i])) return TRUE;
+    return FALSE;
+}
+
 static BOOL FullscreenOnMonitor(HMONITOR mon)
 {
     HWND fg = GetForegroundWindow();
@@ -841,7 +867,7 @@ static BOOL FullscreenOnMonitor(HMONITOR mon)
     GetMonitorInfoW(mon, &mi);
     BOOL covers = r.left <= mi.rcMonitor.left && r.top <= mi.rcMonitor.top &&
                   r.right >= mi.rcMonitor.right && r.bottom >= mi.rcMonitor.bottom;
-    if (!covers) return FALSE;
+    if (!covers || IsShellWindow(fg)) return FALSE;
     if (!IsZoomed(fg)) return TRUE;
     /* maximized window covering the screen (auto-hide taskbar): only if Windows says it's full screen */
     QUERY_USER_NOTIFICATION_STATE st;
