@@ -218,6 +218,34 @@ function Get-WindowsToday {
     }
 }
 
+# How many networks sit on a virtual adapter (Docker, Hyper-V, WSL, VPN) while a real
+# adapter is connected: the app should leave exactly those out.
+function Get-ExpectedLeftOut {
+    try {
+        [Windows.Networking.Connectivity.NetworkInformation, Windows.Networking.Connectivity, ContentType = WindowsRuntime] | Out-Null
+        $adapters = @(Get-NetAdapter -IncludeHidden)
+        $virtual = 0; $real = $false; $names = @()
+        foreach ($p in [Windows.Networking.Connectivity.NetworkInformation]::GetConnectionProfiles()) {
+            $a = $p.NetworkAdapter
+            if (-not $a) { continue }
+            $na = $adapters | Where-Object { $_.InterfaceGuid -eq ('{' + $a.NetworkAdapterId.ToString() + '}') } | Select-Object -First 1
+            if (-not $na) { continue }
+            if ($na.HardwareInterface) { $real = $true } elseif (-not ($p.IsWlanConnectionProfile -or $p.IsWwanConnectionProfile)) { $virtual++; $names += $p.ProfileName }
+        }
+        $script:virtualNames = $names -join ', '
+        if ($real) { return $virtual } else { return 0 }
+    } catch { $script:virtualNames = "error: $($_.Exception.Message)"; return $null }
+}
+
+# Docker's service creates a virtual network adapter (vEthernet): start it, so the
+# check sees a virtual adapter that must not be counted twice.
+$docker = Get-Service -Name docker -ErrorAction SilentlyContinue
+if ($docker) {
+    Start-Service docker -ErrorAction SilentlyContinue
+    for ($i = 0; $i -lt 60 -and -not (Get-NetAdapter -IncludeHidden -Name 'vEthernet*' -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Seconds 1 }
+    Start-Sleep -Seconds 5
+}
+
 # Waits for the app's first read of Windows' records; returns its result code (or $null).
 function Wait-AppUsage([IntPtr] $w) {
     for ($i = 0; $i -lt 40; $i++) {
@@ -254,12 +282,16 @@ $hr = Wait-AppUsage $w
 $profiles = [int64] [Win]::GetProp($w, 'NetSpeedMeter.UsageProfiles') - 1
 $step = [int64] [Win]::GetProp($w, 'NetSpeedMeter.UsageStep')
 $leftOut = [int64] [Win]::GetProp($w, 'NetSpeedMeter.UsageLeftOut') - 1
+$expectedLeftOut = Get-ExpectedLeftOut
+if ($null -ne $expectedLeftOut -and $leftOut -ne $expectedLeftOut) {
+    Fail "The app left out $leftOut virtual network(s); Windows shows $expectedLeftOut ($($script:virtualNames))."
+}
 $script:psFailed = $false
 $winToday = Get-WindowsToday
 if ($null -eq $hr) { Fail 'The app did not finish reading Windows'' data usage records.' }
 elseif ($hr -ne 0) {
     $code = '0x{0:X8}' -f $hr
-    Note "The app: $profiles networks, $leftOut virtual left out, error $code at step $step."
+    Note "The app: $profiles networks, $leftOut virtual left out (expected $expectedLeftOut`: $($script:virtualNames)), error $code at step $step."
     if ($null -ne $winToday) { Fail "The app could not read Windows' records (error $code), but PowerShell could." }
     else { Warn "Windows' data usage records are not available on this runner (app error $code); the app shows a message instead." }
 } else {
