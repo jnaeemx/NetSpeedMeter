@@ -310,26 +310,31 @@ function Measure-TaskbarClick([string] $exePath) {
     $result = 'no empty spot on the taskbar to click'
     if ([Win]::RootAt($x, $y) -eq $tb) {
         $times = @()
+        $front = 0
         for ($i = 0; $i -lt 5; $i++) {
-            [Win]::Click(300, 300)                          # put something else in front first
+            $np = [Win]::Find('Notepad')                    # put another window in front first
+            if ($np -ne [IntPtr]::Zero) { $nr = Get-Rect $np; [Win]::Click([int](($nr.Left + $nr.Right) / 2), [int](($nr.Top + $nr.Bottom) / 2)) }
             Start-Sleep -Milliseconds 400
             $times += [Win]::ClickAndMeasure($x, $y, $w, $tb, 600)
+            if ([Win]::GetForegroundWindow() -eq $tb) { $front++ }
         }
-        $fg = if ([Win]::GetForegroundWindow() -eq $tb) { 'taskbar in front' } else { 'taskbar not in front' }
-        $result = [pscustomobject] @{ Max = ($times | Measure-Object -Maximum).Maximum; All = ($times -join ', '); Fg = $fg }
+        $result = [pscustomobject] @{ Max = ($times | Measure-Object -Maximum).Maximum; All = ($times -join ', ')
+                                      Fg = "taskbar came to the front $front of 5 times" }
     }
     Stop-App $p
     return $result
 }
 
 $notepad = Start-Process notepad -PassThru
-Start-Sleep -Seconds 2
-if ($notepad.MainWindowHandle -ne [IntPtr]::Zero) { [Win]::MoveWindow($notepad.MainWindowHandle, 100, 100, 600, 400, $true) | Out-Null }
+Start-Sleep -Seconds 3
+$np = [Win]::Find('Notepad')
+if ($np -ne [IntPtr]::Zero) { [Win]::MoveWindow($np, 100, 100, 600, 400, $true) | Out-Null }
 $old = Join-Path $env:TEMP 'nsm-released.exe'
 Invoke-WebRequest -UseBasicParsing -OutFile $old -Uri 'https://github.com/jnaeemx/NetSpeedMeter/releases/latest/download/NetSpeedMeter.exe'
 $before = Measure-TaskbarClick $old
 $after = Measure-TaskbarClick $Exe
 Stop-Process -Id $notepad.Id -ErrorAction SilentlyContinue
+Get-Process -Name Notepad -ErrorAction SilentlyContinue | Stop-Process -ErrorAction SilentlyContinue
 if ($after -is [string]) { Warn "Taskbar click test skipped: $after." }
 else {
     Note ("Taskbar click: widget hidden for at most {0} ms now ({1}; {2}), {3} ms in the released version ({4})." -f `
