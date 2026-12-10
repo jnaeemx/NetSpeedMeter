@@ -9,6 +9,8 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-10
+
 ### Fixed
 - The widget no longer disappears while the Start menu, search, notifications or quick settings are open. Windows draws these as full-screen windows, and "Hide during full-screen apps" mistook them for a full-screen game or video. Real full-screen apps still hide it.
 
