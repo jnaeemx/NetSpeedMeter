@@ -7,6 +7,7 @@ Net Speed Meter does not collect, store or send personal data.
 - It reads the byte counters of your network adapters through the Windows API (`GetIfTable2`) once a second to calculate the speed. This stays in memory on your PC.
 - It saves its own settings (position, size, theme and so on) in the Windows registry under `HKEY_CURRENT_USER\Software\NetSpeedMeter`.
 - If "Start with Windows" is on, it adds one entry under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`.
+- If you turn on **Data usage** (off unless you do), it keeps a daily total of bytes downloaded and uploaded in `%LOCALAPPDATA%\NetSpeedMeter\usage.csv` on your PC. The file holds dates and byte counts only (no websites, apps or addresses) and is never sent anywhere. **Data usage › Clear history** deletes it.
 
 ## The only network use: updates
 
@@ -21,4 +22,4 @@ These requests contain the app's name and version number; nothing about you, you
 
 ## Uninstalling
 
-The uninstaller removes the app, its shortcut, its settings and its startup entry.
+The uninstaller removes the app, its shortcut, its settings, its data usage history and its startup entry.

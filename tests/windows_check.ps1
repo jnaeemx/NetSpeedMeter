@@ -12,6 +12,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+trap {
+    Write-Output "::error title=Windows check::$($_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"
+    exit 1
+}
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
 $Exe = (Resolve-Path $Exe).Path
 $Out = (Resolve-Path $Out).Path

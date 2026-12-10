@@ -48,6 +48,7 @@
           "Dark, light or match-Windows theme; one or two rows; three text sizes; adjustable opacity",
           "Always on top, hides during full-screen games and videos",
           "Session totals of data downloaded and uploaded",
+          "Optional data usage counter: today and the last 7 days on the widget, and a 30-day chart",
           "Choice of network adapter",
           "Starts with Windows",
           "Updates itself automatically after checking each download",
@@ -265,6 +266,7 @@
               <li>Live download and upload speed, updated every second</li>
               <li>MB/s like your browser, or Mbps like your internet plan</li>
               <li>Hover the tray icon for how much you've downloaded and uploaded since it started</li>
+              <li>Optional data usage: today and the last 7 days beside the speed, and a 30-day chart</li>
               <li>Counts Wi-Fi and Ethernet automatically, or pick one network adapter</li>
             </ul>
           </div>
@@ -311,7 +313,7 @@
               <tr data-stat="__DOWNLOADS_STATE__"><th scope="row">Downloads so far</th><td><b>__DOWNLOADS__</b>, counted by GitHub (all versions, including automatic updates)</td></tr>
               <tr><th scope="row">Download size</th><td><span data-size-only>__SETUP_SIZE__</span> installer, or a portable zip</td></tr>
               <tr><th scope="row">Administrator rights</th><td>Not needed</td></tr>
-              <tr><th scope="row">Data it collects</th><td>None. It only contacts GitHub to check for updates, which you can turn off</td></tr>
+              <tr><th scope="row">Data it collects</th><td>None. It only contacts GitHub to check for updates, which you can turn off. Optional data usage totals stay on your PC</td></tr>
               <tr><th scope="row">License</th><td>Open source, <a href="https://github.com/__REPO__/blob/main/LICENSE">MIT License</a></td></tr>
               <tr><th scope="row">Developer</th><td><a href="https://github.com/jnaeemx" rel="author">Sk Md Jannatul Naeem</a></td></tr>
               <tr><th scope="row">Source code</th><td><a href="https://github.com/__REPO__">github.com/__REPO__</a></td></tr>
@@ -359,6 +361,7 @@
           <details><summary>Is Net Speed Meter a speed test?</summary><p>No. A speed test measures the maximum speed of your connection by downloading test data. Net Speed Meter shows how fast data is actually moving right now, using your PC's own network counters, so it uses no extra internet data.</p></details>
           <details><summary>Can it show Mbps, like my internet plan?</summary><p>Yes. Right-click the widget and choose <b>Units › Bits (Kbps, Mbps)</b>. Choose <b>Bytes (KB/s, MB/s)</b> to compare with download speeds shown in your browser. 1 MB/s is about 8 Mbps.</p></details>
           <details><summary>Does it slow down my PC or use my data?</summary><p>No. It reads the network counters that Windows already keeps, once a second, and draws a few numbers. It doesn't download anything to measure speed. The app itself is about __APP_SIZE__.</p></details>
+          <details><summary>Can it show how much data I used today or this week?</summary><p>Yes, if you turn it on. Right-click the widget and choose <b>Data usage › Count data usage</b>. The widget then shows today's total and the last 7 days beside the speed. Double-click the widget for a chart of the last 30 days, with download and upload for each day and this month's total. It counts while Net Speed Meter is running, and the totals stay on your PC.</p></details>
           <details><summary>Does it work with Wi-Fi and Ethernet?</summary><p>Yes. By default it adds up your physical network adapters, such as Wi-Fi and Ethernet. To watch only one, right-click the widget and choose it under <b>Network adapter</b>.</p></details>
           <details><summary>Why does Windows show "Windows protected your PC"?</summary><p>Microsoft Defender SmartScreen shows this for new apps it does not recognise yet. It does not mean a problem was found. Click <b>More info</b>, then <b>Run anyway</b>. Every release is built automatically from the public source code on GitHub.</p></details>
           <details><summary>Why does Windows say "Unknown Publisher"?</summary><p>Windows shows a publisher name only for code-signed files, and Net Speed Meter is not code-signed yet. Click <b>Run</b>. The app is made by Sk Md Jannatul Naeem and built automatically from its public source code on GitHub; each release lists SHA-256 checksums so you can check your download.</p></details>

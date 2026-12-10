@@ -41,6 +41,7 @@ Windows 11 has no built-in network speed indicator on the taskbar. Net Speed Met
 - Small floating widget: drag it anywhere, or right-click › **Move onto taskbar**
 - Stays on top, and hides itself while a game or video is full screen
 - Tray icon: hover to see speeds and how much you used this session
+- **Data usage** (optional): today's and the last 7 days' totals beside the speeds, and a window with a 30-day chart. Saved only on your PC
 - Units in KB/s · MB/s or Kbps · Mbps, three text sizes, one or two rows
 - Dark, light or "match Windows" theme, adjustable opacity
 - Choose one network adapter or count them all
@@ -74,12 +75,14 @@ Every release is built automatically from the public source code in this reposit
 | All options | Right-click the widget or the tray icon |
 | Show or hide the widget | Left-click the tray icon |
 | Speeds and session totals | Hover over the tray icon |
+| Count data usage per day | Right-click › Data usage › Count data usage |
+| Last 30 days of data usage | Double-click the widget, or right-click › Data usage › Statistics |
 | Put it next to the clock | Right-click › Move onto taskbar |
 | Quit | Right-click › Exit |
 
 ## Privacy
 
-Net Speed Meter reads your PC's own network counters and sends no personal data. It only contacts GitHub to check for and install updates, which you can switch off. Details: [PRIVACY.md](PRIVACY.md).
+Net Speed Meter reads your PC's own network counters and sends no personal data. If you turn on Data usage, the daily totals are saved only on your PC (`%LOCALAPPDATA%\NetSpeedMeter\usage.csv`). It only contacts GitHub to check for and install updates, which you can switch off. Details: [PRIVACY.md](PRIVACY.md).
 
 ## Updating
 

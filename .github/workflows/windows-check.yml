@@ -48,7 +48,7 @@ jobs:
           path: app
 
       - name: Start the app and check it
-        shell: pwsh
+        shell: powershell      # Windows PowerShell 5.1, for System.Drawing
         run: ./tests/windows_check.ps1 -Exe app/NetSpeedMeter.exe -Out screenshots
 
       - name: Keep the screenshots
