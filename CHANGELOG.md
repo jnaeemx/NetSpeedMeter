@@ -9,6 +9,8 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-10
+
 ### Changed
 - **Data usage now comes from Windows' own records**, the same ones Windows Settings shows under Data usage. So the totals include everything this PC used, also while Net Speed Meter wasn't running, and they're there from the moment you turn the feature on.
 - The Data usage window (double-click the widget) also lists the networks the data went through in the last 30 days, such as your Wi-Fi and your phone's hotspot.
