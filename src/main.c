@@ -6,7 +6,7 @@
  *
  * - Floating, draggable widget (always on top, can sit on the taskbar)
  * - Tray icon with live speeds and session totals in its tooltip
- * - Optional data usage counter (today, last 7 days) with a 30-day statistics window
+ * - Optional data usage from Windows' own records (today, last 7 days) and a 30-day window
  * - Starts with Windows (toggle in the menu)
  * - Settings saved in HKCU\Software\NetSpeedMeter
  *
@@ -35,6 +35,7 @@
 #include <shellapi.h>
 #include <commctrl.h>
 #include <dwmapi.h>
+#include <roapi.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -44,6 +45,7 @@
 #include "version.h"
 #include "update.h"
 #include "usage.h"
+#include "sysusage.h"
 
 #define APP_NAME     L"Net Speed Meter"
 #define APP_VERSION  APP_VERSION_DISPLAY_W   /* what people see, e.g. "1.2" */
@@ -63,11 +65,13 @@
 #define WM_APP_SHOW  (WM_APP + 2)
 #define WM_APP_UPDATE (WM_APP + 3)
 #define WM_APP_DOWNLOAD (WM_APP + 4)
+#define WM_APP_USAGE (WM_APP + 5)   /* lParam: SysUsage* from the worker thread (freed by the receiver) */
 #define TIMER_SAMPLE 1
 #define TIMER_GUARD  2
 #define TIMER_UPDATE 3
 #define TIMER_CLEANUP 4
-#define USAGE_SAVE_EVERY 120     /* seconds between saves of the data usage file */
+#define USAGE_TODAY_MS  (60 * 1000)        /* re-read today's data usage from Windows */
+#define USAGE_FULL_MS   (10 * 60 * 1000)   /* re-read the last 30 days and the networks */
 #define UPDATE_FIRST_DELAY_MS   (60 * 1000)
 #define UPDATE_INTERVAL_MS      (24 * 60 * 60 * 1000)
 #define TRAY_ID      1
@@ -82,7 +86,7 @@ enum {
     IDM_THEME_AUTO, IDM_THEME_DARK, IDM_THEME_LIGHT,
     IDM_TASKBAR, IDM_RESETPOS, IDM_RESETTOTALS, IDM_ABOUT, IDM_EXIT,
     IDM_UPDATE_INSTALL, IDM_UPDATE_CHECK, IDM_UPDATE_AUTO, IDM_UPDATE_AUTOINSTALL, IDM_WHATSNEW, IDM_WEBSITE,
-    IDM_USAGE_TRACK, IDM_USAGE_SHOW, IDM_USAGE_STATS, IDM_USAGE_CLEAR,
+    IDM_USAGE_SHOW, IDM_USAGE_STATS, IDM_USAGE_WINDOWS,
     IDM_OPACITY_BASE = 200,           /* 200 + percent/10 */
     IDM_ADAPTER_AUTO = 300,
     IDM_ADAPTER_BASE = 301            /* 301 .. 301+MAX_MENU_IF */
@@ -105,13 +109,12 @@ typedef struct {
     wchar_t notifiedTag[64]; /* last release we showed a notification for */
     int autoInstall;         /* install updates found by the daily check without asking */
     wchar_t autoFailedTag[64]; /* release whose automatic install failed (not retried automatically) */
-    int usageTrack;          /* count data usage per day (off unless the user turns it on) */
-    int usageShow;           /* show today / last 7 days on the widget while counting */
+    int showUsage;           /* data usage (today, last 7 days) on the widget; off unless turned on */
 } Settings;
 
 static BOOL g_installerChoice;   /* set when the installer recorded the user's choices */
 /* Automatic updates are on by default (installer users choose on the components page). */
-static Settings g_s = { 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 100, 0, 1, L"", 1, L"", 0, 1 };
+static Settings g_s = { 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 100, 0, 1, L"", 1, L"", 0 };
 #define SETTINGS_VERSION 2   /* 2 = v1.3: automatic updates on by default */
 static DWORD g_settingsVersion;
 
@@ -172,8 +175,10 @@ static BOOL LoadSettings(void)
     g_s.autoInstall    = (int)RegReadDword(k, L"AutoInstall", 1);
     g_settingsVersion  = RegReadDword(k, L"SettingsVersion", 0);
     RegReadString(k, L"AutoInstallFailed", g_s.autoFailedTag, ARRAYSIZE(g_s.autoFailedTag));
-    g_s.usageTrack     = RegReadDword(k, L"UsageTrack", 0) != 0;
-    g_s.usageShow      = RegReadDword(k, L"UsageShow", 1) != 0;
+    DWORD showUsage    = RegReadDword(k, L"ShowUsage", 2);
+    if (showUsage == 2)  /* v1.4.0 had "count" and "show" switches */
+        showUsage = RegReadDword(k, L"UsageTrack", 0) && RegReadDword(k, L"UsageShow", 1);
+    g_s.showUsage      = showUsage != 0;
     RegCloseKey(k);
     if (g_s.size < 0 || g_s.size > 2) g_s.size = 1;
     if (g_s.theme < 0 || g_s.theme > 2) g_s.theme = 0;
@@ -207,8 +212,9 @@ static void SaveSettings(void)
     RegWriteDword(k, L"AutoInstall", (DWORD)g_s.autoInstall);
     RegSetValueExW(k, L"AutoInstallFailed", 0, REG_SZ, (const BYTE *)g_s.autoFailedTag,
                    (DWORD)((wcslen(g_s.autoFailedTag) + 1) * sizeof(wchar_t)));
-    RegWriteDword(k, L"UsageTrack", (DWORD)g_s.usageTrack);
-    RegWriteDword(k, L"UsageShow", (DWORD)g_s.usageShow);
+    RegWriteDword(k, L"ShowUsage", (DWORD)g_s.showUsage);
+    RegDeleteValueW(k, L"UsageTrack");
+    RegDeleteValueW(k, L"UsageShow");
     RegCloseKey(k);
 }
 
@@ -284,10 +290,16 @@ static LARGE_INTEGER g_prevTime, g_freq;
 static double        g_down, g_up;            /* bytes per second */
 static ULONG64       g_totalDown, g_totalUp;  /* this session */
 
-/* data usage history (only filled while the user has it turned on) */
-static UsageLog      g_usage;
-static BOOL          g_usageDirty;              /* changed since the last save */
-static int           g_usageSaveTick;
+/* data usage, as read from Windows' own records (see sysusage.c) */
+enum { USAGE_UNREAD, USAGE_READ, USAGE_UNAVAILABLE };
+static UsageLog      g_usage;                   /* bytes per day, last 31 days */
+static int           g_usageState;
+static HRESULT       g_usageHr;                 /* why the records could not be read */
+static int32_t       g_usageDay;                /* the day the history was read on */
+static SysNetTotal   g_nets[SYS_MAX_NETS];      /* last 30 days by network */
+static int           g_netCount;
+static volatile LONG g_usageBusy;               /* a worker thread is reading */
+static DWORD         g_usageFullTick, g_usageTodayTick;
 
 /* Today's local calendar date as a day number (see usage.h). */
 static int32_t Today(void)
@@ -358,10 +370,6 @@ static void Sample(void)
         g_up   = (double)dOut / dt;
         g_totalDown += dIn;
         g_totalUp   += dOut;
-        if (g_s.usageTrack && (dIn || dOut)) {
-            Usage_Add(&g_usage, Today(), dIn, dOut);
-            g_usageDirty = TRUE;
-        }
     }
     memcpy(g_prev, cur, (size_t)n * sizeof(cur[0]));
     g_prevCount = n;
@@ -435,62 +443,41 @@ static void FormatAmountText(ULONG64 b, wchar_t *out, size_t n)
 }
 
 /* ------------------------------------------------------------------------- */
-/* Data usage file: %LOCALAPPDATA%\NetSpeedMeter\usage.csv                  */
+/* Data usage: read from Windows on a worker thread                          */
 /* ------------------------------------------------------------------------- */
 
-static char g_usageText[32768];   /* the largest history is about 22 KB */
+static HWND g_hwnd;                    /* the widget window (declared again below) */
 
-static BOOL UsagePath(wchar_t *out, DWORD chars, BOOL folderOnly)
+static DWORD WINAPI UsageThread(LPVOID param)
 {
-    DWORD n = ExpandEnvironmentStringsW(folderOnly ? L"%LOCALAPPDATA%\\NetSpeedMeter"
-                                                   : L"%LOCALAPPDATA%\\NetSpeedMeter\\usage.csv",
-                                        out, chars);
-    return n > 0 && n <= chars && !wcschr(out, L'%');
+    SysUsage *r = (SysUsage *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(SysUsage));
+    if (r) {
+        HRESULT ro = RoInitialize(RO_INIT_MULTITHREADED);
+        SysUsage_Query(r, param != NULL);
+        if (SUCCEEDED(ro)) RoUninitialize();
+        if (!PostMessageW(g_hwnd, WM_APP_USAGE, 0, (LPARAM)r)) HeapFree(GetProcessHeap(), 0, r);
+    }
+    InterlockedExchange(&g_usageBusy, 0);
+    return 0;
 }
 
-static void LoadUsage(void)
+static void RequestUsage(BOOL full)
 {
-    wchar_t path[MAX_PATH];
-    Usage_Clear(&g_usage);
-    if (!UsagePath(path, MAX_PATH, FALSE)) return;
-    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL,
-                           OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (f == INVALID_HANDLE_VALUE) return;
-    DWORD got = 0;
-    if (ReadFile(f, g_usageText, sizeof(g_usageText) - 1, &got, NULL))
-        Usage_Parse(&g_usage, g_usageText, got);
-    CloseHandle(f);
+    if (InterlockedCompareExchange(&g_usageBusy, 1, 0) != 0) return;   /* already reading */
+    HANDLE t = CreateThread(NULL, 0, UsageThread, full ? (LPVOID)1 : NULL, 0, NULL);
+    if (t) CloseHandle(t);
+    else InterlockedExchange(&g_usageBusy, 0);
 }
 
-/* Written to a temporary file first, so a crash or power cut never leaves half a file. */
-static void SaveUsage(void)
+/* v1.4.0 counted usage itself in this file; Windows' records replace it. */
+static void DeleteOldUsageFile(void)
 {
-    g_usageSaveTick = 0;
-    if (!g_usageDirty) return;
-    wchar_t dir[MAX_PATH], path[MAX_PATH], tmp[MAX_PATH + 8];
-    if (!UsagePath(dir, MAX_PATH, TRUE) || !UsagePath(path, MAX_PATH, FALSE)) return;
-    CreateDirectoryW(dir, NULL);
-    fmtw(tmp, ARRAYSIZE(tmp), L"%ls.tmp", path);
-    size_t len = Usage_Format(&g_usage, g_usageText, sizeof(g_usageText));
-    if (len >= sizeof(g_usageText)) return;
-    HANDLE f = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (f == INVALID_HANDLE_VALUE) return;
-    DWORD put = 0;
-    BOOL ok = WriteFile(f, g_usageText, (DWORD)len, &put, NULL) && put == (DWORD)len;
-    ok = FlushFileBuffers(f) && ok;
-    CloseHandle(f);
-    if (ok && MoveFileExW(tmp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-        g_usageDirty = FALSE;
-    else
-        DeleteFileW(tmp);
-}
-
-static void ClearUsage(void)
-{
-    wchar_t path[MAX_PATH];
-    Usage_Clear(&g_usage);
-    g_usageDirty = FALSE;
-    if (UsagePath(path, MAX_PATH, FALSE)) DeleteFileW(path);
+    wchar_t dir[MAX_PATH], path[MAX_PATH + 16];
+    DWORD n = ExpandEnvironmentStringsW(L"%LOCALAPPDATA%\\NetSpeedMeter", dir, MAX_PATH);
+    if (!n || n > MAX_PATH || wcschr(dir, L'%')) return;
+    fmtw(path, ARRAYSIZE(path), L"%ls\\usage.csv", dir);
+    DeleteFileW(path);
+    RemoveDirectoryW(dir);                 /* only if empty */
 }
 
 /* ------------------------------------------------------------------------- */
@@ -525,7 +512,7 @@ static int   g_w, g_h, g_padX, g_padY, g_lineStep, g_lineH;
 static int   g_arrowW, g_numW, g_unitW, g_gapA, g_gapU, g_rowW, g_colGap;
 static int   g_uLabelW, g_uUnitW, g_usageW, g_sepW;   /* data usage column (0 wide when off) */
 
-static BOOL UsageOnWidget(void) { return g_s.usageTrack && g_s.usageShow; }
+static BOOL UsageOnWidget(void) { return g_s.showUsage; }
 
 static int S(int v) { return MulDiv(v, (int)g_dpi, 96); }
 
@@ -649,9 +636,10 @@ static void DrawUsageRow(HDC dc, int x, int y, const wchar_t *label, ULONG64 byt
                          COLORREF labelCol, COLORREF numCol, COLORREF unitCol)
 {
     wchar_t num[32];
-    const wchar_t *unit;
+    const wchar_t *unit = L"";
     SIZE sz;
-    FormatAmount(bytes, num, 32, &unit);
+    if (g_usageState == USAGE_READ) FormatAmount(bytes, num, 32, &unit);
+    else lstrcpyW(num, L"\x2013");     /* not read yet, or not available */
 
     SetTextColor(dc, labelCol);
     TextOutW(dc, x, y, label, (int)wcslen(label));
@@ -921,7 +909,7 @@ static void TrayUpdate(void)
     FormatRate(g_up, up, 32, &uu);
     FormatBytes(g_totalDown, td, 32);
     FormatBytes(g_totalUp, tu, 32);
-    if (g_s.usageTrack) {
+    if (g_s.showUsage && g_usageState == USAGE_READ) {
         wchar_t day[32], week[32];
         int32_t today = Today();
         ULONG64 d1, u1, d7, u7;
@@ -963,13 +951,38 @@ static void TrayWelcome(void)
                     : L"Drag the widget anywhere. Right-click it, or this tray icon, for options.");
 }
 
+static BOOL UsageWindowOpen(void);
+
+/* Re-read Windows' records while someone can see them: today every minute,
+   the 30-day history every 10 minutes and whenever the date changes. */
+static void UsageTick(void)
+{
+    if (!g_s.showUsage && !UsageWindowOpen()) return;
+    DWORD now = GetTickCount();
+    if (g_usageState == USAGE_UNREAD && !g_usageFullTick) g_usageFullTick = now - USAGE_FULL_MS;
+    if (now - g_usageFullTick >= USAGE_FULL_MS || (g_usageState == USAGE_READ && g_usageDay != Today())) {
+        g_usageFullTick = g_usageTodayTick = now;
+        RequestUsage(TRUE);
+    } else if (now - g_usageTodayTick >= USAGE_TODAY_MS) {
+        g_usageTodayTick = now;
+        RequestUsage(FALSE);
+    }
+}
+
+/* Read everything again now (the widget or window just started showing it). */
+static void RefreshUsageSoon(void)
+{
+    g_usageFullTick = GetTickCount() - USAGE_FULL_MS;
+    UsageTick();
+}
+
 /* ------------------------------------------------------------------------- */
 /* Data usage statistics window                                              */
 /* ------------------------------------------------------------------------- */
 
 #define CHART_DAYS 30
 #define USAGE_WND_W 700     /* client size at 96 DPI */
-#define USAGE_WND_H 476
+#define USAGE_WND_H 516
 
 static HWND  g_uWnd;
 static UINT  g_uDpi = 96;
@@ -1131,13 +1144,18 @@ static void UsagePaint(HWND hwnd)
 
     DrawTextAt(dc, g_uFontTitle, ink, pad, y, L"Data usage", TA_LEFT);
     y += US(32);
-    if (g_s.usageTrack)
+    if (g_usageState == USAGE_READ)
         DrawTextAt(dc, g_uFontSmall, muted, pad, y,
-                   L"Counted on this PC while Net Speed Meter is running. The numbers never leave your PC.", TA_LEFT);
-    else
-        DrawTextAt(dc, g_uFontBold, ink, pad, y,
-                   L"Counting is off. To turn it on, right-click the widget and choose Data usage \x203A Count data usage.",
+                   L"From Windows' own records for this PC, as in Settings \x203A Network & internet \x203A Data usage.",
                    TA_LEFT);
+    else if (g_usageState == USAGE_UNREAD)
+        DrawTextAt(dc, g_uFontSmall, muted, pad, y, L"Reading Windows' data usage records\x2026", TA_LEFT);
+    else {
+        wchar_t why[160];
+        fmtw(why, ARRAYSIZE(why), L"Windows' data usage records can't be read on this PC (error 0x%08lX).",
+             (unsigned long)g_usageHr);
+        DrawTextAt(dc, g_uFontBold, ink, pad, y, why, TA_LEFT);
+    }
 
     /* summary cards */
     y += US(30);
@@ -1210,8 +1228,8 @@ static void UsagePaint(HWND hwnd)
         RECT gl = { plot.left, plot.bottom, plot.right, plot.bottom + 1 };
         FillColor(dc, &gl, edge);
         DrawTextAt(dc, g_uFontSmall, muted, (plot.left + plot.right) / 2, (plot.top + plot.bottom) / 2 - US(8),
-                   g_s.usageTrack ? L"Nothing counted yet. Each day's total appears here."
-                                  : L"No saved history.", TA_CENTER);
+                   g_usageState == USAGE_READ   ? L"No data used in the last 30 days."
+                   : g_usageState == USAGE_UNREAD ? L"Reading\x2026" : L"Nothing to show.", TA_CENTER);
     }
     for (int i = 1; i < CHART_DAYS; i += 7) {                /* a date every week, ending with today */
         wchar_t lab[24];
@@ -1248,6 +1266,35 @@ static void UsagePaint(HWND hwnd)
         DrawTextAt(dc, g_uFontSmall, muted, x, dy + US(1), b, TA_LEFT);
         DrawTextAt(dc, g_uFontSmall, muted, rc.right - pad, dy + US(1),
                    L"Point at a bar, or use \x2190 \x2192", TA_RIGHT);
+    }
+
+    /* which networks the data went through, like the list in Windows Settings */
+    if (g_usageState == USAGE_READ) {
+        int ny = plot.bottom + US(74);
+        RECT sep = { pad, ny - US(12), rc.right - pad, ny - US(11) };
+        FillColor(dc, &sep, grid);
+        int x = pad + DrawTextAt(dc, g_uFontSmall, muted, pad, ny, L"Networks, last 30 days:", TA_LEFT) + US(12);
+        if (!g_netCount) DrawTextAt(dc, g_uFontSmall, muted, x, ny, L"none used", TA_LEFT);
+        for (int i = 0; i < g_netCount; i++) {
+            wchar_t nm[40], amt[32], more[24];
+            SIZE a1 = { 0, 0 }, a2 = { 0, 0 }, a3 = { 0, 0 };
+            lstrcpynW(nm, g_nets[i].name, 28);
+            if (wcslen(g_nets[i].name) > 27) lstrcatW(nm, L"\x2026");
+            FormatAmountText(g_nets[i].down + g_nets[i].up, amt, 32);
+            fmtw(more, ARRAYSIZE(more), L"+%d more", g_netCount - i);
+            SelectObject(dc, g_uFontBold);
+            GetTextExtentPoint32W(dc, nm, (int)wcslen(nm), &a1);
+            SelectObject(dc, g_uFontSmall);
+            GetTextExtentPoint32W(dc, amt, (int)wcslen(amt), &a2);
+            GetTextExtentPoint32W(dc, more, (int)wcslen(more), &a3);
+            int need = a1.cx + US(6) + a2.cx + (i + 1 < g_netCount ? US(18) + a3.cx : 0);
+            if (x + need > rc.right - pad) {
+                DrawTextAt(dc, g_uFontSmall, muted, x, ny, more, TA_LEFT);
+                break;
+            }
+            x += DrawTextAt(dc, g_uFontBold, ink, x, ny - US(1), nm, TA_LEFT) + US(6);
+            x += DrawTextAt(dc, g_uFontSmall, muted, x, ny, amt, TA_LEFT) + US(18);
+        }
     }
 
     SelectObject(dc, oldFont);
@@ -1349,6 +1396,7 @@ static void OpenUsageWindow(void)
         if (!registered) return;
     }
     g_uSel = CHART_DAYS - 1;
+    RefreshUsageSoon();
     g_uWnd = CreateWindowExW(0, USAGE_CLASS, L"Data usage - " APP_NAME,
                              WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
                              CW_USEDEFAULT, CW_USEDEFAULT, 200, 200, NULL, NULL, g_inst, NULL);
@@ -1356,6 +1404,8 @@ static void OpenUsageWindow(void)
     ShowWindow(g_uWnd, SW_SHOW);
     SetForegroundWindow(g_uWnd);
 }
+
+static BOOL UsageWindowOpen(void) { return g_uWnd != NULL; }
 
 /* Repaint the statistics window (and its title bar after a theme change) if it is open. */
 static void RefreshUsageWindow(BOOL themeChanged)
@@ -1420,12 +1470,12 @@ static void ShowAbout(HWND hwnd)
         L"\x2022  Right-click the widget or the tray icon for options.\n"
         L"\x2022  Left-click the tray icon to show or hide the widget.\n"
         L"\x2022  Hover over the tray icon to see totals for this session.\n"
-        L"\x2022  Optional: count data usage per day (menu \x203A Data usage). Double-click the widget "
-        L"for the last 30 days.\n\n"
+        L"\x2022  Double-click the widget for data usage in the last 30 days, from Windows' own "
+        L"records. To see today and the last 7 days on the widget: menu \x203A Data usage.\n\n"
         L"Updates: new versions install automatically (change this under Updates).\n\n"
-        L"Privacy: speeds are read from this PC's own network counters. Data usage totals, if you "
-        L"turn them on, are saved only on this PC. No personal data is sent; the app contacts "
-        L"GitHub only for updates.\n\n"
+        L"Privacy: speeds and data usage are read from this PC's own network counters and records, "
+        L"and are not saved or sent anywhere. No personal data is sent; the app contacts GitHub "
+        L"only for updates.\n\n"
         L"Copyright \x00A9 2026 " APP_AUTHOR L". Free and open source (MIT License).\n"
         L"Includes open-source parts from mingw-w64 and GCC; see THIRD-PARTY-NOTICES.txt.";
     MessageBoxIndirectW(&p);
@@ -1752,30 +1802,14 @@ static void OnCommand(HWND hwnd, UINT cmd)
     case IDM_LAYOUT_1:   g_s.oneLine = 1; Relayout(hwnd); break;
     case IDM_THEME_AUTO: case IDM_THEME_DARK: case IDM_THEME_LIGHT:
         g_s.theme = (int)(cmd - IDM_THEME_AUTO); InvalidateRect(hwnd, NULL, FALSE); RefreshUsageWindow(TRUE); break;
-    case IDM_USAGE_TRACK:
-        g_s.usageTrack = !g_s.usageTrack;
-        if (g_s.usageTrack)
-            ShowBalloon(BALLOON_INFO, L"Data usage is on",
-                        L"Net Speed Meter now counts the data this PC downloads and uploads while it runs. "
-                        L"For the last 30 days, right-click the widget and choose Data usage \x203A Statistics. "
-                        L"The numbers stay on this PC.");
-        else
-            SaveUsage();
-        if (g_s.usageShow) Relayout(hwnd);
+    case IDM_USAGE_SHOW:
+        g_s.showUsage = !g_s.showUsage;
+        Relayout(hwnd);
+        if (g_s.showUsage) RefreshUsageSoon();
         TrayUpdate();
-        RefreshUsageWindow(FALSE);
         break;
-    case IDM_USAGE_SHOW:  g_s.usageShow = !g_s.usageShow; Relayout(hwnd); break;
-    case IDM_USAGE_STATS: OpenUsageWindow(); break;
-    case IDM_USAGE_CLEAR:
-        if (MessageBoxW(hwnd, L"Delete all saved data usage history? This can't be undone.", APP_NAME,
-                        MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST) == IDYES) {
-            ClearUsage();
-            InvalidateRect(hwnd, NULL, FALSE);
-            TrayUpdate();
-            RefreshUsageWindow(FALSE);
-        }
-        break;
+    case IDM_USAGE_STATS:   OpenUsageWindow(); break;
+    case IDM_USAGE_WINDOWS: ShellExecuteW(NULL, L"open", L"ms-settings:datausage", NULL, NULL, SW_SHOWNORMAL); break;
     case IDM_TASKBAR:    MoveToTaskbar(hwnd); break;
     case IDM_RESETPOS:   g_s.showWidget = 1; ResetPosition(hwnd); GuardTick(hwnd); break;
     case IDM_RESETTOTALS: g_totalDown = g_totalUp = 0; TrayUpdate(); break;
@@ -1874,12 +1908,10 @@ static void ShowMenu(HWND hwnd)
     AppendMenuW(m, MF_POPUP, (UINT_PTR)BuildAdapterMenu(), L"Network adapter");
 
     HMENU md = CreatePopupMenu();
-    AddCheck(md, IDM_USAGE_TRACK, L"Count data usage", g_s.usageTrack);
-    AppendMenuW(md, MF_STRING | (g_s.usageShow ? MF_CHECKED : MF_UNCHECKED) | (g_s.usageTrack ? 0 : MF_GRAYED),
-                IDM_USAGE_SHOW, L"Show today and last 7 days on the widget");
+    AddCheck(md, IDM_USAGE_SHOW, L"Show today and last 7 days on the widget", g_s.showUsage);
     AppendMenuW(md, MF_SEPARATOR, 0, NULL);
-    AppendMenuW(md, MF_STRING, IDM_USAGE_STATS, L"Statistics\x2026");
-    AppendMenuW(md, MF_STRING | (g_usage.n ? 0 : MF_GRAYED), IDM_USAGE_CLEAR, L"Clear history\x2026");
+    AppendMenuW(md, MF_STRING, IDM_USAGE_STATS, L"Last 30 days\x2026\tDouble-click");
+    AppendMenuW(md, MF_STRING, IDM_USAGE_WINDOWS, L"Windows data usage settings");
     AppendMenuW(m, MF_POPUP, (UINT_PTR)md, L"Data usage");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     AppendMenuW(m, MF_STRING, IDM_TASKBAR, L"Move onto taskbar");
@@ -1951,7 +1983,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             if (!g_trayAdded) TrayAdd(hwnd);   /* tray not ready at logon? keep trying */
             TrayUpdate();
             RefreshUsageWindow(FALSE);
-            if (g_usageDirty && ++g_usageSaveTick >= USAGE_SAVE_EVERY) SaveUsage();
+            UsageTick();
         } else if (wp == TIMER_GUARD) {
             GuardTick(hwnd);
         } else if (wp == TIMER_UPDATE) {
@@ -1978,7 +2010,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
     case WM_NCLBUTTONDBLCLK:
     case WM_LBUTTONDBLCLK:
-        if (g_s.usageTrack) OpenUsageWindow();   /* double-click: data usage statistics */
+        OpenUsageWindow();                     /* double-click: data usage, last 30 days */
         return 0;
 
     case WM_NCRBUTTONDOWN:          /* don't let Windows start its title-bar right-click handling */
@@ -2078,14 +2110,36 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         SaveSettings();
         return 0;
 
-    case WM_POWERBROADCAST:
-        if (wp == PBT_APMSUSPEND) SaveUsage();   /* going to sleep: keep today's count safe */
-        return TRUE;
+    case WM_APP_USAGE: {
+        SysUsage *r = (SysUsage *)lp;
+        g_usageHr = r->hr;
+        if (SUCCEEDED(r->hr)) {
+            if (r->full) {
+                Usage_Clear(&g_usage);
+                for (int i = 0; i < SYS_DAYS; i++) Usage_Add(&g_usage, r->firstDay + i, r->dayDown[i], r->dayUp[i]);
+                memcpy(g_nets, r->nets, sizeof(g_nets));
+                g_netCount = r->netCount;
+                g_usageDay = r->today;
+            }
+            Usage_Set(&g_usage, r->today, r->todayDown, r->todayUp);
+            g_usageState = USAGE_READ;
+        } else if (r->full || g_usageState != USAGE_READ) {
+            g_usageState = USAGE_UNAVAILABLE;           /* keep earlier numbers if only today failed */
+        }
+        /* for the automated Windows check (tests/windows_check.ps1): result and network count */
+        SetPropW(hwnd, L"NetSpeedMeter.UsageResult", (HANDLE)(ULONG_PTR)(ULONG)r->hr);
+        SetPropW(hwnd, L"NetSpeedMeter.UsageProfiles", (HANDLE)(ULONG_PTR)(ULONG)(r->profiles + 1));
+        SetPropW(hwnd, L"NetSpeedMeter.UsageToday", (HANDLE)(ULONG_PTR)(r->todayDown + r->todayUp));
+        HeapFree(GetProcessHeap(), 0, r);
+        if (IsWindowVisible(hwnd)) InvalidateRect(hwnd, NULL, FALSE);
+        TrayUpdate();
+        RefreshUsageWindow(FALSE);
+        return 0;
+    }
 
     case WM_ENDSESSION:
         if (wp) {
             SaveSettings();
-            SaveUsage();
             if (lp & ENDSESSION_CLOSEAPP)      /* an installer/updater asked us to close */
                 DestroyWindow(hwnd);
         }
@@ -2094,8 +2148,10 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_DESTROY:
         KillTimer(hwnd, TIMER_SAMPLE);
         KillTimer(hwnd, TIMER_GUARD);
-        SaveUsage();
         if (g_uWnd) DestroyWindow(g_uWnd);
+        RemovePropW(hwnd, L"NetSpeedMeter.UsageResult");
+        RemovePropW(hwnd, L"NetSpeedMeter.UsageProfiles");
+        RemovePropW(hwnd, L"NetSpeedMeter.UsageToday");
         if (g_trayAdded) {
             g_nid.uFlags = 0;
             Shell_NotifyIconW(NIM_DELETE, &g_nid);
@@ -2154,7 +2210,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR cmdLine, int nShow)
     QueryPerformanceFrequency(&g_freq);
     g_firstRun = !LoadSettings();
     g_systemLight = ReadSystemLight();
-    LoadUsage();
+    DeleteOldUsageFile();
 
     /* v1.3: automatic updates become the default. Keep an explicit "no" from the installer. */
     if (g_settingsVersion < 2) {

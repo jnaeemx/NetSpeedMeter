@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Sk Md Jannatul Naeem
+//
+// Windows' own data usage records, read through the Windows Runtime from plain C.
+// See sysusage.h. The interfaces are used through their vtables, in the order the
+// Windows SDK declares them (Windows.Networking.Connectivity, UniversalApiContract 1.0).
+
+#ifndef UNICODE
+#define UNICODE
+#endif
+#include <windows.h>
+#include <roapi.h>
+#include <winstring.h>
+#include <wchar.h>
+#include "sysusage.h"
+#include "usage.h"
+
+/* ---- just enough of the Windows Runtime ABI ------------------------------ */
+
+typedef struct { INT64 UniversalTime; } RtDateTime;   /* 100 ns ticks since 1601 UTC, like FILETIME */
+typedef struct { INT32 Roaming, Shared; } RtUsageStates; /* TriStates; 0 = DoNotCare */
+enum { PER_MINUTE = 0, PER_HOUR = 1, PER_DAY = 2, TOTAL = 3 };            /* DataUsageGranularity */
+enum { ASYNC_STARTED = 0, ASYNC_COMPLETED = 1 };                        /* AsyncStatus */
+
+typedef struct { void **vtbl; } RtObj;
+#define VTBL(o) (((RtObj *)(o))->vtbl)
+
+typedef HRESULT (STDMETHODCALLTYPE *QueryInterface_t)(void *, REFIID, void **);
+typedef ULONG   (STDMETHODCALLTYPE *Release_t)(void *);
+/* INetworkInformationStatics: [6] GetConnectionProfiles */
+typedef HRESULT (STDMETHODCALLTYPE *GetConnectionProfiles_t)(void *, void **);
+/* IVectorView<T>: [6] GetAt, [7] get_Size */
+typedef HRESULT (STDMETHODCALLTYPE *GetAt_t)(void *, UINT32, void **);
+typedef HRESULT (STDMETHODCALLTYPE *GetSize_t)(void *, UINT32 *);
+/* IConnectionProfile: [6] get_ProfileName */
+typedef HRESULT (STDMETHODCALLTYPE *GetProfileName_t)(void *, HSTRING *);
+/* IConnectionProfile2: [13] GetNetworkUsageAsync */
+typedef HRESULT (STDMETHODCALLTYPE *GetNetworkUsageAsync_t)(void *, RtDateTime, RtDateTime, INT32,
+                                                            RtUsageStates, void **);
+/* IAsyncOperation<T>: [8] GetResults */
+typedef HRESULT (STDMETHODCALLTYPE *GetResults_t)(void *, void **);
+/* IAsyncInfo: [7] get_Status, [8] get_ErrorCode */
+typedef HRESULT (STDMETHODCALLTYPE *GetStatus_t)(void *, INT32 *);
+typedef HRESULT (STDMETHODCALLTYPE *GetErrorCode_t)(void *, HRESULT *);
+/* INetworkUsage: [6] get_BytesSent, [7] get_BytesReceived */
+typedef HRESULT (STDMETHODCALLTYPE *GetBytes_t)(void *, UINT64 *);
+
+static const IID IID_INetworkInformationStatics =
+    { 0x5074f851, 0x950d, 0x4165, { 0x9c, 0x15, 0x36, 0x56, 0x19, 0x48, 0x1e, 0xea } };
+static const IID IID_IConnectionProfile2 =
+    { 0xe2045145, 0x4c9f, 0x400c, { 0x91, 0x50, 0x7e, 0xc7, 0xd6, 0xe2, 0x88, 0x8a } };
+static const IID IID_IAsyncInfo_ =
+    { 0x00000036, 0x0000, 0x0000, { 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } };
+
+static void RtRelease(void *o)
+{
+    if (o) ((Release_t)VTBL(o)[2])(o);
+}
+
+/* Waits for an IAsyncOperation to finish (we are on a worker thread). */
+static HRESULT WaitFor(void *op)
+{
+    void *info = NULL;
+    HRESULT hr = ((QueryInterface_t)VTBL(op)[0])(op, &IID_IAsyncInfo_, &info);
+    if (FAILED(hr)) return hr;
+    INT32 status = ASYNC_STARTED;
+    for (DWORD waited = 0; ; waited += 10) {
+        hr = ((GetStatus_t)VTBL(info)[7])(info, &status);
+        if (FAILED(hr) || status != ASYNC_STARTED) break;
+        if (waited >= 15000) { hr = HRESULT_FROM_WIN32(ERROR_TIMEOUT); break; }
+        Sleep(10);
+    }
+    if (SUCCEEDED(hr) && status != ASYNC_COMPLETED) {
+        HRESULT err = S_OK;
+        ((GetErrorCode_t)VTBL(info)[8])(info, &err);
+        hr = FAILED(err) ? err : E_ABORT;
+    }
+    RtRelease(info);
+    return hr;
+}
+
+static int     g_callsOk;      /* per query: calls that worked, and the first failure */
+static HRESULT g_firstErr;
+
+/* One GetNetworkUsageAsync call. Fills up to max buckets; *count gets the number of buckets. */
+static HRESULT Usage(void *profile2, INT64 start, INT64 end, INT32 granularity,
+                     uint64_t *down, uint64_t *up, UINT32 max, UINT32 *count)
+{
+    RtDateTime s = { start }, e = { end };
+    RtUsageStates any = { 0, 0 };
+    void *op = NULL, *list = NULL;
+    *count = 0;
+    HRESULT hr = ((GetNetworkUsageAsync_t)VTBL(profile2)[13])(profile2, s, e, granularity, any, &op);
+    if (SUCCEEDED(hr)) hr = WaitFor(op);
+    if (SUCCEEDED(hr)) hr = ((GetResults_t)VTBL(op)[8])(op, &list);
+    if (SUCCEEDED(hr) && list) {
+        UINT32 n = 0;
+        hr = ((GetSize_t)VTBL(list)[7])(list, &n);
+        for (UINT32 i = 0; SUCCEEDED(hr) && i < n; i++) {
+            void *u = NULL;
+            UINT64 sent = 0, received = 0;
+            hr = ((GetAt_t)VTBL(list)[6])(list, i, &u);
+            if (SUCCEEDED(hr)) hr = ((GetBytes_t)VTBL(u)[6])(u, &sent);
+            if (SUCCEEDED(hr)) hr = ((GetBytes_t)VTBL(u)[7])(u, &received);
+            RtRelease(u);
+            if (SUCCEEDED(hr) && i < max) { down[i] = received; up[i] = sent; }
+        }
+        if (SUCCEEDED(hr)) *count = n;
+    }
+    RtRelease(list);
+    RtRelease(op);
+    if (SUCCEEDED(hr)) g_callsOk++;
+    else if (SUCCEEDED(g_firstErr)) g_firstErr = hr;
+    return hr;
+}
+
+/* Start of a local calendar day, as UTC ticks. */
+static BOOL LocalMidnight(int32_t day, INT64 *ticks)
+{
+    int y, m, d;
+    SYSTEMTIME local = { 0 }, utc;
+    FILETIME ft;
+    Usage_YMDFromDay(day, &y, &m, &d);
+    local.wYear = (WORD)y;
+    local.wMonth = (WORD)m;
+    local.wDay = (WORD)d;
+    if (!TzSpecificLocalTimeToSystemTime(NULL, &local, &utc) || !SystemTimeToFileTime(&utc, &ft))
+        return FALSE;
+    *ticks = (INT64)(((ULONGLONG)ft.dwHighDateTime << 32) | ft.dwLowDateTime);
+    return TRUE;
+}
+
+static void AddNet(SysUsage *out, const wchar_t *name, uint64_t down, uint64_t up)
+{
+    if (!down && !up) return;
+    for (int i = 0; i < out->netCount; i++)
+        if (!wcscmp(out->nets[i].name, name)) { out->nets[i].down += down; out->nets[i].up += up; return; }
+    if (out->netCount == SYS_MAX_NETS) return;
+    SysNetTotal *n = &out->nets[out->netCount++];
+    lstrcpynW(n->name, name, (int)(sizeof(n->name) / sizeof(n->name[0])));
+    n->down = down;
+    n->up = up;
+}
+
+static void SortNets(SysUsage *out)
+{
+    for (int i = 1; i < out->netCount; i++)            /* a handful of entries: insertion sort */
+        for (int j = i; j > 0 && out->nets[j].down + out->nets[j].up > out->nets[j - 1].down + out->nets[j - 1].up; j--) {
+            SysNetTotal t = out->nets[j];
+            out->nets[j] = out->nets[j - 1];
+            out->nets[j - 1] = t;
+        }
+}
+
+HRESULT SysUsage_Query(SysUsage *out, int full)
+{
+    SYSTEMTIME st;
+    FILETIME nowFt;
+    GetLocalTime(&st);
+    GetSystemTimeAsFileTime(&nowFt);
+    INT64 now = (INT64)(((ULONGLONG)nowFt.dwHighDateTime << 32) | nowFt.dwLowDateTime);
+    g_callsOk = 0;
+    g_firstErr = S_OK;
+    out->full = full;
+    out->today = Usage_DayFromYMD(st.wYear, st.wMonth, st.wDay);
+    out->firstDay = out->today - SYS_DAYS;
+
+    INT64 todayStart, historyStart, dayStart[SYS_DAYS + 1];
+    if (!LocalMidnight(out->today, &todayStart) || !LocalMidnight(out->firstDay, &historyStart))
+        return out->hr = HRESULT_FROM_WIN32(GetLastError());
+
+    static const wchar_t cls[] = L"Windows.Networking.Connectivity.NetworkInformation";
+    HSTRING name = NULL;
+    void *statics = NULL, *profiles = NULL;
+    HRESULT hr = WindowsCreateString(cls, (UINT32)(sizeof(cls) / sizeof(cls[0]) - 1), &name);
+    if (SUCCEEDED(hr)) hr = RoGetActivationFactory(name, &IID_INetworkInformationStatics, &statics);
+    if (name) WindowsDeleteString(name);
+    if (SUCCEEDED(hr)) hr = ((GetConnectionProfiles_t)VTBL(statics)[6])(statics, &profiles);
+    UINT32 n = 0;
+    if (SUCCEEDED(hr) && profiles) hr = ((GetSize_t)VTBL(profiles)[7])(profiles, &n);
+    out->profiles = (int)n;
+
+    for (UINT32 i = 0; SUCCEEDED(hr) && i < n; i++) {
+        void *profile = NULL, *profile2 = NULL;
+        HSTRING pname = NULL;
+        wchar_t label[64] = L"Network";
+        if (FAILED(((GetAt_t)VTBL(profiles)[6])(profiles, i, &profile)) || !profile) continue;
+        if (SUCCEEDED(((GetProfileName_t)VTBL(profile)[6])(profile, &pname)) && pname) {
+            UINT32 len = 0;
+            const wchar_t *raw = WindowsGetStringRawBuffer(pname, &len);
+            if (raw && len) lstrcpynW(label, raw, 64);
+            WindowsDeleteString(pname);
+        }
+        HRESULT phr = ((QueryInterface_t)VTBL(profile)[0])(profile, &IID_IConnectionProfile2, &profile2);
+        RtRelease(profile);
+        if (FAILED(phr)) { hr = phr; break; }            /* the API is missing: report it */
+
+        uint64_t netDown = 0, netUp = 0, d1 = 0, u1 = 0;
+        UINT32 count = 0;
+        if (now > todayStart && SUCCEEDED(Usage(profile2, todayStart, now, TOTAL, &d1, &u1, 1, &count)) && count) {
+            out->todayDown += d1;
+            out->todayUp += u1;
+            netDown += d1;
+            netUp += u1;
+        }
+        if (full) {
+            /* one call for 30 days of daily totals; each bucket is 24 hours from the start */
+            uint64_t dd[SYS_DAYS + 1] = { 0 }, du[SYS_DAYS + 1] = { 0 };
+            HRESULT uhr = Usage(profile2, historyStart, todayStart, PER_DAY, dd, du, SYS_DAYS + 1, &count);
+            if (SUCCEEDED(uhr) && (count == SYS_DAYS || count == SYS_DAYS + 1)) {
+                if (count == SYS_DAYS + 1) { dd[SYS_DAYS - 1] += dd[SYS_DAYS]; du[SYS_DAYS - 1] += du[SYS_DAYS]; } /* DST: an extra hour */
+            } else if (SUCCEEDED(uhr) && count) {
+                /* unexpected bucket count (a clock or time zone change): ask day by day */
+                BOOL ok = TRUE;
+                for (int d = 0; d <= SYS_DAYS && ok; d++) ok = LocalMidnight(out->firstDay + d, &dayStart[d]);
+                for (int d = 0; d < SYS_DAYS; d++) {
+                    dd[d] = du[d] = 0;
+                    if (ok) Usage(profile2, dayStart[d], dayStart[d + 1], TOTAL, &dd[d], &du[d], 1, &count);
+                }
+            }
+            for (int d = 0; d < SYS_DAYS; d++) {
+                out->dayDown[d] += dd[d];
+                out->dayUp[d] += du[d];
+                if (d >= 1) { netDown += dd[d]; netUp += du[d]; }   /* last 30 days = 29 earlier days + today */
+            }
+            AddNet(out, label, netDown, netUp);
+        }
+        RtRelease(profile2);
+    }
+    RtRelease(profiles);
+    RtRelease(statics);
+    if (SUCCEEDED(hr) && !g_callsOk && FAILED(g_firstErr)) hr = g_firstErr;   /* every call failed */
+    if (full) SortNets(out);
+    return out->hr = hr;
+}

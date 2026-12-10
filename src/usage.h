@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Sk Md Jannatul Naeem
 //
-// Data usage history: how many bytes were downloaded and uploaded on each
-// calendar day while the app was running. Plain C with no Windows calls, so
-// the unit tests can run anywhere. The app saves the history as a small CSV
-// file on this PC; nothing is sent anywhere.
+// Data usage per calendar day (bytes downloaded and uploaded), as the app
+// keeps it in memory after reading Windows' own records (see sysusage.h).
+// Plain C with no Windows calls, so the unit tests can run anywhere.
 
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
 
-#define USAGE_KEEP_DAYS 400      /* history kept: a little over a year */
+#define USAGE_KEEP_DAYS 64       /* days kept in memory (Windows answers for the last 60) */
 
 typedef struct {
     int32_t  day;                /* local calendar date, as days since 1970-01-01 */
@@ -30,13 +29,9 @@ int     Usage_Weekday(int32_t day);            /* 0 = Sunday ... 6 = Saturday */
 void Usage_Clear(UsageLog *log);
 /* Add bytes to a day. Days older than USAGE_KEEP_DAYS before the newest are dropped. */
 void Usage_Add(UsageLog *log, int32_t day, uint64_t down, uint64_t up);
+/* Replace a day's totals (adds the day if it is missing). */
+void Usage_Set(UsageLog *log, int32_t day, uint64_t down, uint64_t up);
 /* Totals for one day (0 if nothing was counted). */
 void Usage_GetDay(const UsageLog *log, int32_t day, uint64_t *down, uint64_t *up);
 /* Totals for the days first..last, both included. */
 void Usage_Sum(const UsageLog *log, int32_t first, int32_t last, uint64_t *down, uint64_t *up);
-
-/* The history as CSV text ("date,download_bytes,upload_bytes"). Writes at most
-   cap bytes including the final NUL and returns the full length (like snprintf). */
-size_t Usage_Format(const UsageLog *log, char *buf, size_t cap);
-/* Read CSV text written by Usage_Format; bad lines are skipped. Returns the days read. */
-int Usage_Parse(UsageLog *log, const char *text, size_t len);

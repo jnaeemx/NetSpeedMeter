@@ -2,8 +2,9 @@
 # Copyright (c) 2026 Sk Md Jannatul Naeem
 #
 # Starts Net Speed Meter on a real Windows PC (GitHub's Windows runner) and checks
-# the widget, the data usage counter and the Data usage window. Results appear as
-# notes on the workflow run, and the screenshots as a downloadable artifact.
+# the widget, the data usage it reads from Windows' own records, and the Data usage
+# window. Results appear as notes on the workflow run, and the screenshots as a
+# downloadable artifact.
 # Used by .github/workflows/windows-check.yml.
 
 param(
@@ -39,6 +40,7 @@ public static class Win {
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetProp(IntPtr h, string name);
     public static Bitmap Capture(IntPtr h) {
         RECT r; GetWindowRect(h, out r);
         var bmp = new Bitmap(Math.Max(1, r.Right - r.Left), Math.Max(1, r.Bottom - r.Top), PixelFormat.Format32bppArgb);
@@ -98,29 +100,66 @@ function Check-UsageWindow([IntPtr] $widget, [string] $name, [int[]] $barColor) 
     $bmp = [Win]::Capture($u)
     $bmp.Save((Join-Path $Out "$name-data-usage.png"), [System.Drawing.Imaging.ImageFormat]::Png)
     $bars = [Win]::CountColor($bmp, $barColor[0], $barColor[1], $barColor[2], 3)
-    if ($bars -lt 1000) { Fail "$name - the chart shows too few bars ($bars bar pixels)." }
-    else { Note "$name - chart drawn ($bars bar pixels)." }
+    if ($script:expectBars -and $bars -lt 20) { Fail "$name - the chart shows no bars although Windows recorded data use." }
+    else { Note "$name - chart: $bars bar pixels." }
     [Win]::PostMessage($u, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     Start-Sleep -Milliseconds 500
 }
 
-# --- 29 days of made-up history, so the chart has something to show ---------
-$dir = Join-Path $env:LOCALAPPDATA 'NetSpeedMeter'
-$csvPath = Join-Path $dir 'usage.csv'
-New-Item -ItemType Directory -Force -Path $dir | Out-Null
-$today = (Get-Date).Date
-$lines = @('# test history written by tests/windows_check.ps1', 'date,download_bytes,upload_bytes')
-for ($i = 29; $i -ge 1; $i--) {
-    $day = $today.AddDays(-$i).ToString('yyyy-MM-dd')
-    $down = [int64](($i % 6) + 1) * 400MB
-    $up = [int64](($i % 3) + 1) * 20MB
-    $lines += "$day,$down,$up"
-}
-Set-Content -Path $csvPath -Value $lines -Encoding ascii
+# --- What Windows itself reports (the same API, through PowerShell) -------------
+$svc = Get-Service -Name DusmSvc -ErrorAction SilentlyContinue
+if ($svc) { Note "Windows Data Usage service (DusmSvc): $($svc.Status)." } else { Note 'Windows Data Usage service (DusmSvc): not installed.' }
 
-# --- 1. light theme, two rows, data usage on --------------------------------
+function Get-WindowsToday {
+    try {
+        [Windows.Networking.Connectivity.NetworkInformation, Windows.Networking.Connectivity, ContentType = WindowsRuntime] | Out-Null
+        Add-Type -AssemblyName System.Runtime.WindowsRuntime
+        $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+            $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and
+            $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1
+        $listType = [System.Collections.Generic.IReadOnlyList[Windows.Networking.Connectivity.NetworkUsage]]
+        $states = New-Object Windows.Networking.Connectivity.NetworkUsageStates
+        $start = New-Object DateTimeOffset ((Get-Date).Date)
+        $now = [DateTimeOffset]::Now
+        [uint64] $total = 0
+        foreach ($p in [Windows.Networking.Connectivity.NetworkInformation]::GetConnectionProfiles()) {
+            $op = $p.GetNetworkUsageAsync($start, $now, [Windows.Networking.Connectivity.DataUsageGranularity]::Total, $states)
+            $task = $asTask.MakeGenericMethod($listType).Invoke($null, @($op))
+            $task.Wait(-1) | Out-Null
+            foreach ($u in $task.Result) { $total += $u.BytesReceived + $u.BytesSent }
+        }
+        return $total
+    } catch {
+        Note "PowerShell could not read Windows' records: $($_.Exception.Message)"
+        return $null
+    }
+}
+
+# Waits for the app's first read of Windows' records; returns its result code (or $null).
+function Wait-AppUsage([IntPtr] $w) {
+    for ($i = 0; $i -lt 40; $i++) {
+        if ([Win]::GetProp($w, 'NetSpeedMeter.UsageProfiles') -ne [IntPtr]::Zero) {
+            return [uint32] ([int64] [Win]::GetProp($w, 'NetSpeedMeter.UsageResult') -band 0xFFFFFFFF)
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    return $null
+}
+
+function Download-Some {
+    $traffic = Join-Path $env:TEMP 'nsm-traffic.bin'
+    for ($i = 0; $i -lt 8; $i++) {
+        Invoke-WebRequest -UseBasicParsing -OutFile $traffic `
+            -Uri 'https://github.com/jnaeemx/NetSpeedMeter/releases/latest/download/NetSpeedMeter-Setup.exe'
+    }
+}
+
+$script:expectBars = $false
+Download-Some
+
+# --- 1. light theme, two rows, data usage on the widget -----------------------
 Set-Settings @{ Initialized = 1; SettingsVersion = 2; AutoUpdate = 0; AutoInstall = 0; ShowWidget = 1
-                HideFullscreen = 0; Theme = 2; OneLine = 0; UsageTrack = 1; UsageShow = 1 }
+                HideFullscreen = 0; Theme = 2; OneLine = 0; ShowUsage = 1 }
 $p = Start-App
 $w = [Win]::Find('NetSpeedMeterWidget')
 if ($w -eq [IntPtr]::Zero) { Fail 'The widget did not appear.'; exit 1 }
@@ -128,51 +167,51 @@ $r = Get-Rect $w
 $wideW = $r.Right - $r.Left
 Note "Light, two rows, data usage on - widget $wideW x $($r.Bottom - $r.Top) px."
 
-$traffic = Join-Path $env:TEMP 'nsm-traffic.bin'
-for ($i = 0; $i -lt 8; $i++) {   # a few MB of real downloading for the counter
-    Invoke-WebRequest -UseBasicParsing -OutFile $traffic `
-        -Uri 'https://github.com/jnaeemx/NetSpeedMeter/releases/latest/download/NetSpeedMeter-Setup.exe'
+$hr = Wait-AppUsage $w
+$profiles = [int64] [Win]::GetProp($w, 'NetSpeedMeter.UsageProfiles') - 1
+$winToday = Get-WindowsToday
+if ($null -eq $hr) { Fail 'The app did not finish reading Windows'' data usage records.' }
+elseif ($hr -ne 0) {
+    $code = '0x{0:X8}' -f $hr
+    if ($null -ne $winToday) { Fail "The app could not read Windows' records (error $code), but PowerShell could." }
+    else { Write-Output "::warning title=Windows check::Windows' data usage records are not available on this runner (app error $code)." }
+} else {
+    $appToday = [uint64] [int64] [Win]::GetProp($w, 'NetSpeedMeter.UsageToday')
+    Note ("The app read Windows' records: {0} networks, today {1:N1} MB." -f $profiles, ($appToday / 1MB))
+    if ($null -ne $winToday) {
+        Note ("PowerShell reads today as {0:N1} MB." -f ($winToday / 1MB))
+        $diff = [math]::Abs([double] $winToday - [double] $appToday)
+        if ($diff -gt [math]::Max(5MB, 0.2 * $winToday)) { Fail "Today's total differs from Windows: app $appToday, Windows $winToday bytes." }
+    }
+    $script:expectBars = $appToday -gt 0
 }
-Start-Sleep -Seconds 3
+Start-Sleep -Seconds 1
 [Win]::Capture($w).Save((Join-Path $Out 'light-two-rows-widget.png'), [System.Drawing.Imaging.ImageFormat]::Png)
 Check-UsageWindow $w 'light' @(29, 95, 214)
 Stop-App $p
 
-# today's line is saved when the app closes
-$saved = Get-Content $csvPath
-$todayLine = $saved | Where-Object { $_ -like "$($today.ToString('yyyy-MM-dd')),*" }
-if (-not $todayLine) { Fail 'usage.csv has no line for today after closing the app.' }
-elseif ([int64]($todayLine.Split(',')[1]) -lt 2MB) { Fail "Today's download count looks too small: $todayLine" }
-else { Note "usage.csv after closing: $todayLine" }
-$days = @($saved | Where-Object { $_ -match '^\d{4}-\d{2}-\d{2},\d+,\d+$' }).Count
-if ($days -ne 30) { Fail "usage.csv should hold 30 days, found $days." }
-
-# --- 2. dark theme, one row, data usage on ----------------------------------
+# --- 2. dark theme, one row ---------------------------------------------------
 Set-Settings @{ Theme = 1; OneLine = 1 }
 $p = Start-App
 $w = [Win]::Find('NetSpeedMeterWidget')
+Wait-AppUsage $w | Out-Null
+Start-Sleep -Seconds 1
 $r = Get-Rect $w
 Note "Dark, one row, data usage on - widget $($r.Right - $r.Left) x $($r.Bottom - $r.Top) px."
 [Win]::Capture($w).Save((Join-Path $Out 'dark-one-row-widget.png'), [System.Drawing.Imaging.ImageFormat]::Png)
 Check-UsageWindow $w 'dark' @(79, 142, 240)
 Stop-App $p
 
-# --- 3. data usage off: the widget is as narrow as before, nothing is counted --
-$before = (Get-Item $csvPath).LastWriteTimeUtc
-Set-Settings @{ Theme = 2; OneLine = 0; UsageTrack = 0 }
+# --- 3. data usage off the widget: as narrow as before --------------------------
+Set-Settings @{ Theme = 2; OneLine = 0; ShowUsage = 0 }
 $p = Start-App
 $w = [Win]::Find('NetSpeedMeterWidget')
 $r = Get-Rect $w
 $narrowW = $r.Right - $r.Left
-Note "Data usage off - widget $narrowW x $($r.Bottom - $r.Top) px."
-if ($narrowW -ge $wideW) { Fail "The widget should be narrower with data usage off ($narrowW vs $wideW px)." }
+Note "Data usage off the widget - widget $narrowW x $($r.Bottom - $r.Top) px."
+if ($narrowW -ge $wideW) { Fail "The widget should be narrower without data usage ($narrowW vs $wideW px)." }
 [Win]::Capture($w).Save((Join-Path $Out 'light-usage-off-widget.png'), [System.Drawing.Imaging.ImageFormat]::Png)
-Invoke-WebRequest -UseBasicParsing -OutFile $traffic `
-    -Uri 'https://github.com/jnaeemx/NetSpeedMeter/releases/latest/download/NetSpeedMeter-Setup.exe'
-Start-Sleep -Seconds 2
 Stop-App $p
-if ((Get-Item $csvPath).LastWriteTimeUtc -ne $before) { Fail 'usage.csv changed while counting was off.' }
-else { Note 'Counting off: usage.csv was left alone.' }
 
 if ($script:failed) { Write-Output "$($script:failed) check(s) failed"; exit 1 }
 Write-Output 'All Windows checks passed'

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Sk Md Jannatul Naeem
 //
-// Data usage history: per-day byte totals, date arithmetic and the CSV file
-// format. See usage.h.
+// Data usage per day: byte totals and date arithmetic. See usage.h.
 
 #include "usage.h"
 
@@ -94,6 +93,13 @@ void Usage_Add(UsageLog *log, int32_t day, uint64_t down, uint64_t up)
     log->n++;
 }
 
+void Usage_Set(UsageLog *log, int32_t day, uint64_t down, uint64_t up)
+{
+    for (int i = log->n - 1; i >= 0; i--)
+        if (log->d[i].day == day) { log->d[i].down = down; log->d[i].up = up; return; }
+    Usage_Add(log, day, down, up);
+}
+
 void Usage_GetDay(const UsageLog *log, int32_t day, uint64_t *down, uint64_t *up)
 {
     Usage_Sum(log, day, day, down, up);
@@ -109,101 +115,4 @@ void Usage_Sum(const UsageLog *log, int32_t first, int32_t last, uint64_t *down,
     }
     *down = d;
     *up = u;
-}
-
-/* ------------------------------------------------------------------------- */
-/* CSV                                                                       */
-/* ------------------------------------------------------------------------- */
-
-typedef struct { char *buf; size_t cap, len; } Out;
-
-static void Put(Out *o, const char *s, size_t n)
-{
-    for (size_t i = 0; i < n; i++, o->len++)
-        if (o->len + 1 < o->cap) o->buf[o->len] = s[i];
-}
-
-static void PutStr(Out *o, const char *s) { Put(o, s, strlen(s)); }
-
-static void PutUint(Out *o, uint64_t v, int minDigits)
-{
-    char tmp[24];
-    int n = 0;
-    do { tmp[n++] = (char)('0' + v % 10); v /= 10; } while (v);
-    while (n < minDigits) tmp[n++] = '0';
-    while (n) Put(o, &tmp[--n], 1);
-}
-
-static const char CSV_HEADER[] =
-    "# Net Speed Meter data usage: bytes per day, counted while the app runs.\r\n"
-    "date,download_bytes,upload_bytes\r\n";
-
-size_t Usage_Format(const UsageLog *log, char *buf, size_t cap)
-{
-    Out o = { buf, cap, 0 };
-    PutStr(&o, CSV_HEADER);
-    for (int i = 0; i < log->n; i++) {
-        int y, m, d;
-        Usage_YMDFromDay(log->d[i].day, &y, &m, &d);
-        PutUint(&o, (uint64_t)y, 4); PutStr(&o, "-");
-        PutUint(&o, (uint64_t)m, 2); PutStr(&o, "-");
-        PutUint(&o, (uint64_t)d, 2); PutStr(&o, ",");
-        PutUint(&o, log->d[i].down, 1); PutStr(&o, ",");
-        PutUint(&o, log->d[i].up, 1); PutStr(&o, "\r\n");
-    }
-    if (cap) buf[o.len < cap ? o.len : cap - 1] = 0;
-    return o.len;
-}
-
-/* Reads digits at *p (up to end); FALSE if there are none or the value overflows. */
-static int ReadUint(const char **p, const char *end, uint64_t max, uint64_t *out)
-{
-    const char *s = *p;
-    uint64_t v = 0;
-    while (s < end && *s >= '0' && *s <= '9') {
-        unsigned digit = (unsigned)(*s - '0');
-        if (v > (max - digit) / 10) return 0;
-        v = v * 10 + digit;
-        s++;
-    }
-    if (s == *p) return 0;
-    *p = s;
-    *out = v;
-    return 1;
-}
-
-static int Expect(const char **p, const char *end, char c)
-{
-    if (*p >= end || **p != c) return 0;
-    (*p)++;
-    return 1;
-}
-
-int Usage_Parse(UsageLog *log, const char *text, size_t len)
-{
-    const char *p = text, *end = text + len;
-    int read = 0;
-    while (p < end) {
-        const char *eol = memchr(p, '\n', (size_t)(end - p));
-        const char *lineEnd = eol ? eol : end;
-        const char *q = p;
-        uint64_t y, m, d, down, up;
-        if (ReadUint(&q, lineEnd, 9999, &y) && Expect(&q, lineEnd, '-') &&
-            ReadUint(&q, lineEnd, 12, &m) && Expect(&q, lineEnd, '-') &&
-            ReadUint(&q, lineEnd, 31, &d) && Expect(&q, lineEnd, ',') &&
-            ReadUint(&q, lineEnd, UINT64_MAX, &down) && Expect(&q, lineEnd, ',') &&
-            ReadUint(&q, lineEnd, UINT64_MAX, &up) &&
-            (q == lineEnd || *q == '\r') &&
-            y >= 1970 && m >= 1 && d >= 1) {
-            int32_t day = Usage_DayFromYMD((int)y, (int)m, (int)d);
-            int yy, mm, dd;
-            Usage_YMDFromDay(day, &yy, &mm, &dd);
-            if (yy == (int)y && mm == (int)m && dd == (int)d) {   /* rejects dates like 02-31 */
-                Usage_Add(log, day, down, up);
-                read++;
-            }
-        }
-        p = eol ? eol + 1 : end;
-    }
-    return read;
 }
