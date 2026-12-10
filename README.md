@@ -47,7 +47,7 @@ Windows 11 has no built-in network speed indicator on the taskbar. Net Speed Met
 - Choose one network adapter or count them all
 - Starts with Windows (you can turn this off)
 - **Updates itself automatically**, with every download checked (SHA-256 and version) before it is installed
-- Sharp on high-DPI screens, uses almost no CPU or memory, under 250 KB
+- Sharp on high-DPI screens, uses almost no CPU or memory, about 250 KB
 - No ads, no tracking, no account
 
 ## Download
