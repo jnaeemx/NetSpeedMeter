@@ -63,7 +63,7 @@ public static class Win {
 
 $key = 'HKCU:\Software\NetSpeedMeter'
 function Set-Settings([hashtable] $values) {
-    New-Item -Path $key -Force | Out-Null
+    if (-not (Test-Path $key)) { New-Item -Path $key | Out-Null }   # -Force would wipe the other values
     foreach ($name in $values.Keys) {
         New-ItemProperty -Path $key -Name $name -Value $values[$name] -PropertyType DWord -Force | Out-Null
     }
