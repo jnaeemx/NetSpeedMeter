@@ -9,6 +9,8 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-12
+
 ### Added
 - **Data limit** for a data plan or a mobile data pack: right-click › Data usage › Data limit…, enter how much data you have, and choose whether it is for every day, every month (restarting on the day your plan does) or a pack that lasts a number of days. It can count all networks or just one, such as your phone's hotspot.
   - The widget shows how much is **left**, and the line between the speeds and the data usage fills up as you use it: blue, amber from 80%, red when it is used up.
