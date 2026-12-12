@@ -93,6 +93,7 @@ enum {
     IDM_USAGE_SHOW, IDM_USAGE_STATS, IDM_USAGE_WINDOWS,
     IDM_USAGE_LIMIT = 150,           /* fixed: tests/windows_check.ps1 opens the dialog with it */
     IDM_TASKBAR_ON = 151,            /* fixed: the Windows check puts the widget on the taskbar with it */
+    IDM_CHECK_NOW = 152,             /* fixed: the same as Updates > Check for updates, for the Windows check */
     IDM_OPACITY_BASE = 200,           /* 200 + percent/10 */
     IDM_ADAPTER_AUTO = 300,
     IDM_ADAPTER_BASE = 301            /* 301 .. 301+MAX_MENU_IF */
@@ -2207,7 +2208,8 @@ static void OnDownloadResult(HWND hwnd, WPARAM result, BOOL portable)
 
 static void OnUpdateResult(HWND hwnd, WPARAM result, BOOL manual)
 {
-    wchar_t text[300];
+    wchar_t text[700];
+    SetPropW(hwnd, L"NetSpeedMeter.UpdateCheck", (HANDLE)(ULONG_PTR)(result + 1));   /* for the Windows check */
     if (result == UPDATE_NEWER) {
         if (manual) {
             StartUpdate(hwnd, TRUE);                    /* "Check for updates now" updates right away */
@@ -2224,8 +2226,6 @@ static void OnUpdateResult(HWND hwnd, WPARAM result, BOOL manual)
     } else if (manual) {
         if (result == UPDATE_NONE)
             fmtw(text, ARRAYSIZE(text), L"You have the latest version (%ls).", APP_VERSION);
-        else
-            fmtw(text, ARRAYSIZE(text), L"Could not check for updates right now. Please check your internet connection, or try again later.");
         if (result == UPDATE_NONE) {
             MSGBOXPARAMSW p = { sizeof(p) };               /* good news: show the app's own logo */
             p.hwndOwner = hwnd;
@@ -2236,7 +2236,24 @@ static void OnUpdateResult(HWND hwnd, WPARAM result, BOOL manual)
             p.dwStyle = MB_OK | MB_USERICON | MB_TOPMOST | MB_SETFOREGROUND;
             MessageBoxIndirectW(&p);
         } else {
-            MessageBoxW(hwnd, text, APP_NAME, MB_OK | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND);
+            /* say why, so it can be put right, and offer the download page, which always works */
+            DWORD status = 0, error = 0;
+            wchar_t why[300];
+            Update_CheckProblem(&status, &error);
+            if (status == 403 || status == 429)
+                fmtw(why, ARRAYSIZE(why), L"GitHub is limiting update checks from your internet connection (error %lu). "
+                     L"This happens on shared connections, such as mobile data, and usually clears within an hour.", status);
+            else if (status >= 400)
+                fmtw(why, ARRAYSIZE(why), L"GitHub answered with error %lu. Please try again later.", status);
+            else if (status)
+                fmtw(why, ARRAYSIZE(why), L"GitHub's answer could not be read (%lu). Please try again later.", status);
+            else
+                fmtw(why, ARRAYSIZE(why), L"GitHub could not be reached (Windows error %lu). Check that you're online, "
+                     L"and that no firewall, VPN or proxy blocks github.com.", error);
+            fmtw(text, ARRAYSIZE(text), L"Could not check for updates right now.\n\n%ls\n\n"
+                 L"You can also download the latest version from the website. Open the download page?", why);
+            if (MessageBoxW(hwnd, text, APP_NAME, MB_YESNO | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND) == IDYES)
+                Update_OpenDownloadPage();
         }
     }
 }
@@ -2518,6 +2535,7 @@ static void OnCommand(HWND hwnd, UINT cmd)
     case IDM_ABOUT:      ShowAbout(hwnd); break;
     case IDM_UPDATE_INSTALL: StartUpdate(hwnd, TRUE); break;
     case IDM_UPDATE_CHECK:
+    case IDM_CHECK_NOW:
         g_manualCheckPending = TRUE;   /* if a check is already running, its result is shown */
         Update_CheckAsync(TRUE);
         break;
@@ -2914,6 +2932,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         RemovePropW(hwnd, L"NetSpeedMeter.UsageLeftOut");
         RemovePropW(hwnd, L"NetSpeedMeter.Dock");
         RemovePropW(hwnd, L"NetSpeedMeter.TaskbarItems");
+        RemovePropW(hwnd, L"NetSpeedMeter.UpdateCheck");
         if (g_trayAdded) {
             g_nid.uFlags = 0;
             Shell_NotifyIconW(NIM_DELETE, &g_nid);

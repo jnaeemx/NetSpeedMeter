@@ -45,6 +45,16 @@ int main(void)
     CHECK(!Update_ExtractJsonString("{\"tag_name\": \"unterminated", "tag_name", out, sizeof out));
 
     /* tags that may be placed into a URL */
+    /* where github.com's latest-release page leads */
+    CHECK(Update_TagFromReleaseUrl("https://github.com/o/r/releases/tag/v1.6.0", out, sizeof out) && strcmp(out, "v1.6.0") == 0);
+    CHECK(Update_TagFromReleaseUrl("/o/r/releases/tag/v2.0.1?x=1", out, sizeof out) && strcmp(out, "v2.0.1") == 0);
+    CHECK(Update_TagFromReleaseUrl("https://github.com/o/r/releases/tag/v1.6.0/", out, sizeof out) && strcmp(out, "v1.6.0") == 0);
+    CHECK(!Update_TagFromReleaseUrl("https://github.com/o/r/releases", out, sizeof out));
+    CHECK(!Update_TagFromReleaseUrl("https://github.com/o/r/releases/tag/", out, sizeof out));
+    CHECK(!Update_TagFromReleaseUrl("https://github.com/o/r/releases/tag/v1%22.0", out, sizeof out));
+    CHECK(!Update_TagFromReleaseUrl("https://github.com/o/r/releases/tag/v1.6.0", out, 4));
+    CHECK(!Update_TagFromReleaseUrl(NULL, out, sizeof out));
+
     CHECK(Update_IsSafeTag("v1.2.3"));
     CHECK(Update_IsSafeTag("v1.2.3-rc_1"));
     CHECK(!Update_IsSafeTag("v1/../../evil"));

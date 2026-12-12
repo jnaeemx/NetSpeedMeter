@@ -667,7 +667,49 @@ Note ("Start menu open ({0} in front): widget {1} now, {2} in the released versi
 if (-not $new2.WithStart) { Fail 'The widget hides while the Start menu is open.' }
 if ($new2.FsFront -and $new2.WithFs) { Fail 'The widget stays visible over a full-screen window.' }
 
-# --- 7. the installer: install, update, uninstall --------------------------------
+# --- 7. the update check works when GitHub's API doesn't answer -----------------
+# On shared connections (mobile data) GitHub's hourly limit for API calls can be used up
+# by others. The app then asks github.com itself. Here the hosts file makes first the API,
+# then all of GitHub unreachable, and Check for updates (command 152) is used each time.
+$hostsFile = Join-Path $env:windir 'System32\drivers\etc\hosts'
+$hostsBefore = Get-Content $hostsFile -Raw
+function Test-UpdateCheck([string[]] $blocked) {
+    Set-Content $hostsFile -Value ($hostsBefore + "`r`n" + (($blocked | ForEach-Object { "127.0.0.1 $_" }) -join "`r`n") + "`r`n") -Encoding ASCII
+    ipconfig /flushdns | Out-Null
+    Set-Settings @{ ShowWidget = 1; Dock = 0; HasPos = 0 }
+    $p = Start-App
+    $w = [Win]::Find('NetSpeedMeterWidget')
+    [Win]::PostMessage($w, 0x0111, [IntPtr] 152, [IntPtr]::Zero) | Out-Null
+    $box = [IntPtr]::Zero
+    for ($i = 0; $i -lt 120 -and $box -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 500; $box = [Win]::FindTitled('#32770', 'Net Speed Meter') }
+    $r = [pscustomobject] @{ Result = [int64] [Win]::GetProp($w, 'NetSpeedMeter.UpdateCheck') - 1; Text = '' }
+    if ($box -ne [IntPtr]::Zero) {
+        Start-Sleep -Milliseconds 300
+        $r.Text = [Win]::ItemText($box, 65535) -replace "`r?`n", ' '
+        [Win]::Capture($box).Save((Join-Path $Out ("update-check-" + $blocked.Count + ".png")), [System.Drawing.Imaging.ImageFormat]::Png)
+        [Win]::Press($box, 7)                                     # No (on the error message) ...
+        Start-Sleep -Milliseconds 300
+        if ([Win]::IsWindowVisible($box)) { [Win]::Press($box, 1) }   # ... or OK
+    }
+    Stop-App $p
+    return $r
+}
+try {
+    $noApi = Test-UpdateCheck @('api.github.com')
+    $noGitHub = Test-UpdateCheck @('api.github.com', 'github.com')
+} finally {
+    Set-Content $hostsFile -Value $hostsBefore -Encoding ASCII -NoNewline
+    ipconfig /flushdns | Out-Null
+}
+if ($noApi.Result -ne 0 -or $noApi.Text -notmatch 'latest version') {
+    Fail "Update check - without GitHub's API it answered '$($noApi.Text)' (result $($noApi.Result)), not the latest version."
+}
+if ($noGitHub.Result -ne 2 -or $noGitHub.Text -notmatch 'could not be reached' -or $noGitHub.Text -notmatch 'download page') {
+    Fail "Update check - without GitHub it answered '$($noGitHub.Text)' (result $($noGitHub.Result))."
+}
+$updText = "Update check: without GitHub's API it still found the latest version ('$($noApi.Text)'); without GitHub at all it says: '$($noGitHub.Text)'"
+
+# --- 8. the installer: install, update, uninstall --------------------------------
 if ($Setup) {
     $Setup = (Resolve-Path $Setup).Path
     $inst = Join-Path $env:LOCALAPPDATA 'Programs\NetSpeedMeter'
@@ -703,8 +745,8 @@ if ($Setup) {
     if (Get-ItemProperty $runKey -Name NetSpeedMeter -ErrorAction SilentlyContinue) { $problems += 'uninstall: startup entry left behind' }
 
     if ($problems) { foreach ($p in $problems) { Fail "Installer - $p." } }
-    else { Note "Installer: installs v$version, an update keeps startup switched off, uninstall removes the app, its settings and its startup entry." }
-}
+    else { Note "Installer: installs v$version, an update keeps startup switched off, uninstall removes the app, its settings and its startup entry. $updText" }
+} else { Note $updText }
 
 if ($script:failed) { Write-Output "$($script:failed) check(s) failed"; exit 1 }
 Write-Output 'All Windows checks passed'

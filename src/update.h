@@ -4,7 +4,9 @@
 /*
  * Updates for Net Speed Meter.
  *
- * Check:   asks GitHub for the latest published release and compares versions.
+ * Check:   asks GitHub for the latest published release and compares versions: GitHub's
+ *          API first, then (if that doesn't answer, e.g. its hourly limit was used up
+ *          by others on a shared connection) where github.com's latest-release page leads.
  * Update:  downloads the new installer (installed copy) or NetSpeedMeter.exe (portable
  *          copy) from that release, checks its SHA-256 against the release's
  *          SHA256SUMS.txt and its embedded product name and version, and hands it
@@ -25,6 +27,8 @@ int Update_IsSafeTag(const char *tag);
 int Update_DisplayVersion(const char *version, char *out, size_t outSize);
 /* Finds the SHA-256 for fileName in a sha256sum-style text. out gets 64 lowercase hex chars. */
 int Update_FindChecksum(const char *sums, const char *fileName, char out[65]);
+/* ".../releases/tag/v1.6.0" -> "v1.6.0" (a release page's address). Returns 0 if not a safe tag. */
+int Update_TagFromReleaseUrl(const char *url, char *out, size_t outSize);
 
 #ifndef NSM_PARSE_ONLY
 #include <windows.h>
@@ -45,6 +49,8 @@ BOOL           Update_IsConfigured(void);          /* FALSE in local builds with
 void           Update_Init(HWND notifyWindow, UINT checkMessage, UINT downloadMessage);
 BOOL           Update_CheckAsync(BOOL manual);     /* FALSE if a check is already running */
 BOOL           Update_HasNewer(void);
+/* Why the last check failed: GitHub's HTTP status, or 0 and the Windows error when no answer came. */
+void           Update_CheckProblem(DWORD *httpStatus, DWORD *windowsError);
 const wchar_t *Update_LatestTag(void);             /* e.g. L"v1.3.0" */
 const wchar_t *Update_LatestDisplay(void);         /* e.g. L"1.3"    */
 
@@ -59,6 +65,7 @@ const wchar_t *Update_DownloadedFile(void);
 void           Update_OpenReleasePage(void);       /* latest release, or the newer one found */
 void           Update_OpenReleaseNotes(const char *version);   /* a given version's release page */
 void           Update_OpenProjectPage(void);
+void           Update_OpenDownloadPage(void);     /* the website's download page */
 #endif
 
 #endif
