@@ -73,6 +73,7 @@
 #define TIMER_GUARD  2
 #define TIMER_UPDATE 3
 #define TIMER_CLEANUP 4
+#define TIMER_GUARD_FAST 5   /* every 15 ms for a moment after the foreground window changes */
 #define USAGE_TODAY_MS  (60 * 1000)        /* re-read today's data usage from Windows */
 #define USAGE_FULL_MS   (10 * 60 * 1000)   /* re-read the last 30 days and the networks */
 #define UPDATE_FIRST_DELAY_MS   (60 * 1000)
@@ -1265,11 +1266,18 @@ static void GuardTick(HWND hwnd)
 /* Called by Windows right after another window comes to the front (a click on the
    taskbar or a tray icon, a game going full screen). Checking only on the timer left
    the widget hidden behind the taskbar for up to a quarter of a second: a blink. */
+static DWORD g_fastGuardUntil;
+
 static void CALLBACK ForegroundChanged(HWINEVENTHOOK hook, DWORD event, HWND hwnd, LONG idObject,
                                        LONG idChild, DWORD thread, DWORD time)
 {
     (void)hook; (void)event; (void)hwnd; (void)idObject; (void)idChild; (void)thread; (void)time;
-    if (g_hwnd) GuardTick(g_hwnd);
+    if (!g_hwnd) return;
+    GuardTick(g_hwnd);
+    /* A clicked taskbar can raise itself again a little later (Windows 11 does as the click
+       ends), with no further event: check often for a moment instead of every 100 ms. */
+    g_fastGuardUntil = GetTickCount() + 800;
+    SetTimer(g_hwnd, TIMER_GUARD_FAST, 15, NULL);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -2687,6 +2695,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         } else if (wp == TIMER_GUARD) {
             DockApply(hwnd);
             GuardTick(hwnd);
+        } else if (wp == TIMER_GUARD_FAST) {
+            GuardTick(hwnd);
+            if ((LONG)(GetTickCount() - g_fastGuardUntil) >= 0) KillTimer(hwnd, TIMER_GUARD_FAST);
         } else if (wp == TIMER_UPDATE) {
             Update_CheckAsync(FALSE);
             ScheduleUpdateCheck(hwnd, UPDATE_INTERVAL_MS);
@@ -2892,6 +2903,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_DESTROY:
         KillTimer(hwnd, TIMER_SAMPLE);
         KillTimer(hwnd, TIMER_GUARD);
+        KillTimer(hwnd, TIMER_GUARD_FAST);
         if (g_foregroundHook) { UnhookWinEvent(g_foregroundHook); g_foregroundHook = NULL; }
         if (g_uWnd) DestroyWindow(g_uWnd);
         RemovePropW(hwnd, L"NetSpeedMeter.UsageResult");
