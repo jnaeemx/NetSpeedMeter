@@ -9,6 +9,10 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+### Fixed
+- **Check for updates now works on shared connections.** GitHub answers only 60 update checks an hour from one internet address, and on mobile data and with some internet providers, other people on the same address can use them all up. The check then said "Could not check for updates". Now the app asks github.com directly when that happens, so checks and automatic updates keep working.
+- If GitHub can't be reached at all, the message now says why (for example, no connection, or a firewall or VPN blocking it) and offers to open the website's download page.
+
 ## [1.6.0] - 2026-12-12
 
 ### Changed
