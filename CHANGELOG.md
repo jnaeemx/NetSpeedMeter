@@ -9,6 +9,17 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+### Changed
+- **On the taskbar, the widget now keeps out of the way.** It used to stay where it was put, so tray icons of apps that started later ended up under it. Now it:
+  - stays right next to the tray icons, moving over as apps add or remove theirs;
+  - moves just above the taskbar when app buttons need its place (many apps open), and goes back when they close;
+  - hides and shows with a taskbar that auto-hides;
+  - finds its place again after Windows Explorer restarts or the screen changes.
+- Drag the widget onto the taskbar to keep it there: while you drag, it lines up with the taskbar and stops at the tray. Right-click › **Move off the taskbar** puts it back above the taskbar. A widget already on the taskbar is kept there automatically.
+
+### Fixed
+- After a click on the taskbar, the widget comes back in front of it within a few hundredths of a second (it could take a tenth of a second, a visible blink).
+
 ## [1.5.0] - 2026-12-12
 
 ### Added

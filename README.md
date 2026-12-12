@@ -33,12 +33,13 @@
 
 ## Show internet speed on the Windows 11 taskbar
 
-Windows 11 has no built-in network speed indicator on the taskbar. Net Speed Meter adds one: install it, right-click the speed widget and choose **Move onto taskbar**. It sits next to the clock and shows your download and upload speed, updated every second. It is a lightweight **net speed monitor**, **bandwidth meter** and **network traffic monitor** in one, without ads or tracking.
+Windows 11 has no built-in network speed indicator on the taskbar. Net Speed Meter adds one: install it, right-click the speed widget and choose **Move onto taskbar**. It sits next to the clock and shows your download and upload speed, updated every second. It stays next to the tray icons as apps add theirs, and steps just above the taskbar when app buttons need its place, so it never covers them. It is a lightweight **net speed monitor**, **bandwidth meter** and **network traffic monitor** in one, without ads or tracking.
 
 ## Features
 
 - Live download and upload speed, updated every second
 - Small floating widget: drag it anywhere, or right-click › **Move onto taskbar**
+- On the taskbar it keeps out of the way: next to the tray icons as apps add theirs, just above the taskbar when app buttons need the room, hidden with an auto-hiding taskbar
 - Stays on top, and hides itself while a game or video is full screen
 - Tray icon: hover to see speeds and how much you used this session
 - **Data usage** from Windows' own records: today and the last 7 days beside the speeds (optional), and a window with a 30-day chart and the networks used
@@ -79,7 +80,8 @@ Every release is built automatically from the public source code in this reposit
 | Data usage on the widget | Right-click › Data usage › Show today and last 7 days on the widget |
 | Last 30 days of data usage | Double-click the widget |
 | Data limit for a plan or pack | Right-click › Data usage › Data limit… |
-| Put it next to the clock | Right-click › Move onto taskbar |
+| Put it next to the clock | Right-click › Move onto taskbar (or drag it onto the taskbar) |
+| Take it off the taskbar | Right-click › Move off the taskbar |
 | Quit | Right-click › Exit |
 
 ## Privacy
