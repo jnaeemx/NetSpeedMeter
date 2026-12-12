@@ -69,6 +69,21 @@ public static class Win {
     public static void SetCheck(IntPtr dlg, int id, bool on) { SendMessage(GetDlgItem(dlg, id), 0x00F1 /* BM_SETCHECK */, (IntPtr) (on ? 1 : 0), IntPtr.Zero); }
     public static void SelectItem(IntPtr dlg, int id, int index) { SendMessage(GetDlgItem(dlg, id), 0x014E /* CB_SETCURSEL */, (IntPtr) index, IntPtr.Zero); }
     public static int ItemCount(IntPtr dlg, int id) { return (int) SendMessage(GetDlgItem(dlg, id), 0x0146 /* CB_GETCOUNT */, IntPtr.Zero, IntPtr.Zero); }
+    delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc f, IntPtr l);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
+    // Each control of a dialog as "class|style|width|height|text", to check that labels fit.
+    public static string[] Controls(IntPtr dlg) {
+        var list = new System.Collections.Generic.List<string>();
+        EnumChildWindows(dlg, (h, l) => {
+            RECT r; GetWindowRect(h, out r);
+            var sb = new System.Text.StringBuilder(256);
+            SendMessage(h, 0x000D, (IntPtr) 256, sb);
+            list.Add(ClassOf(h) + "|" + GetWindowLong(h, -16) + "|" + (r.Right - r.Left) + "|" + (r.Bottom - r.Top) + "|" + sb.ToString());
+            return true;
+        }, IntPtr.Zero);
+        return list.ToArray();
+    }
     public static void Press(IntPtr dlg, int id) { SendMessage(dlg, 0x0111 /* WM_COMMAND */, (IntPtr) id, GetDlgItem(dlg, id)); }
     [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
@@ -373,6 +388,24 @@ else {
     if ([Win]::ItemCount($d, 203) -lt 1) { $problems += 'the network list is empty' }
     [Win]::Capture($d).Save((Join-Path $Out 'data-limit-dialog.png'), [System.Drawing.Imaging.ImageFormat]::Png)
 
+    # every one-line label and button text fits its box in the dialog's font (Segoe UI 9 pt)
+    Add-Type -AssemblyName System.Windows.Forms
+    $dpi = [Win]::GetDpiForWindow($d)
+    $font = New-Object System.Drawing.Font('Segoe UI', (9.0 * $dpi / 96), [System.Drawing.GraphicsUnit]::Point)
+    $spare = 999; $tight = ''
+    foreach ($c in [Win]::Controls($d)) {
+        $cls, $style, $cw, $chh, $text = $c -split '\|', 5
+        if (-not $text -or ($cls -ne 'Static' -and $cls -ne 'Button')) { continue }
+        if ($cls -eq 'Static' -and [int] $chh -gt 22 * $dpi / 96) { continue }     # wraps over two lines
+        $kind = [int] $style -band 0xF
+        $room = [int] $cw - $(if ($cls -eq 'Button' -and ($kind -eq 3 -or $kind -eq 9)) { 18 * $dpi / 96 } elseif ($cls -eq 'Button') { 8 * $dpi / 96 } else { 0 })
+        $need = [System.Windows.Forms.TextRenderer]::MeasureText($text, $font, (New-Object System.Drawing.Size(9999, 99)),
+                    [System.Windows.Forms.TextFormatFlags]::NoPadding).Width
+        if ($need -gt $room) { $problems += "'$text' needs $need px but has $room" }
+        elseif ($room - $need -lt $spare) { $spare = $room - $need; $tight = $text }
+    }
+    $script:limitFit = "Every label fits (tightest: '$tight', $spare px spare)."
+
     [Win]::SetItemText($d, 201, 'lots')
     [Win]::Press($d, 1)                                              # Save
     Start-Sleep -Milliseconds 500
@@ -411,7 +444,7 @@ else {
 Stop-App $p
 if ($problems) { foreach ($x in $problems) { Fail "Data limit - $x." } }
 $limitText = if ($problems) { 'Data limit: see the errors.' } else { 'Data limit: the dialog refuses a wrong amount, saves a 1.5 GB pack for 7 days, shows it again and removes it.' }
-Note "$offText $limitText With the limit, $($script:usageText)"
+Note "$offText $limitText $($script:limitFit) With the limit, $($script:usageText)"
 
 # --- 4. clicking the taskbar must not hide a widget that sits on it ------------
 # The released version (from GitHub) is measured too, to show the difference.
