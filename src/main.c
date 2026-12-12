@@ -7,6 +7,7 @@
  * - Floating, draggable widget (always on top, can sit on the taskbar)
  * - Tray icon with live speeds and session totals in its tooltip
  * - Optional data usage from Windows' own records (today, last 7 days) and a 30-day window
+ * - Data limit for a data pack or plan: what's left on the widget, warnings at 80% and 100%
  * - Starts with Windows (toggle in the menu)
  * - Settings saved in HKCU\Software\NetSpeedMeter
  *
@@ -87,6 +88,7 @@ enum {
     IDM_TASKBAR, IDM_RESETPOS, IDM_RESETTOTALS, IDM_ABOUT, IDM_EXIT,
     IDM_UPDATE_INSTALL, IDM_UPDATE_CHECK, IDM_UPDATE_AUTO, IDM_UPDATE_AUTOINSTALL, IDM_WHATSNEW, IDM_WEBSITE,
     IDM_USAGE_SHOW, IDM_USAGE_STATS, IDM_USAGE_WINDOWS,
+    IDM_USAGE_LIMIT = 150,           /* fixed: tests/windows_check.ps1 opens the dialog with it */
     IDM_OPACITY_BASE = 200,           /* 200 + percent/10 */
     IDM_ADAPTER_AUTO = 300,
     IDM_ADAPTER_BASE = 301            /* 301 .. 301+MAX_MENU_IF */
@@ -110,11 +112,20 @@ typedef struct {
     int autoInstall;         /* install updates found by the daily check without asking */
     wchar_t autoFailedTag[64]; /* release whose automatic install failed (not retried automatically) */
     int showUsage;           /* data usage (today, last 7 days) on the widget; off unless turned on */
+    int limitKind;           /* LIMIT_NONE, _DAILY, _MONTHLY or _PACK (usage.h) */
+    DWORD limitMB;           /* the limit, in MB (1024 x 1024 bytes) */
+    int limitDay;            /* monthly: the day of the month it restarts */
+    int limitStart, limitDays; /* pack: first day (day number) and how many days it lasts */
+    wchar_t limitNet[64];    /* network it applies to; empty = all networks */
+    int limitWarn;           /* warn at 80% and 100% */
+    int limitAlertStart;     /* period (its first day) the warnings below were given for */
+    int limitAlertLevel;     /* 0, 80 or 100: the last warning given in that period */
 } Settings;
 
 static BOOL g_installerChoice;   /* set when the installer recorded the user's choices */
 /* Automatic updates are on by default (installer users choose on the components page). */
-static Settings g_s = { 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 100, 0, 1, L"", 1, L"", 0 };
+static Settings g_s = { 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 100, 0, 1, L"", 1, L"", 0,
+                        LIMIT_NONE, 0, 1, 0, 30, L"", 1, 0, 0 };
 #define SETTINGS_VERSION 2   /* 2 = v1.3: automatic updates on by default */
 static DWORD g_settingsVersion;
 
@@ -179,6 +190,18 @@ static BOOL LoadSettings(void)
     if (showUsage == 2)  /* v1.4.0 had "count" and "show" switches */
         showUsage = RegReadDword(k, L"UsageTrack", 0) && RegReadDword(k, L"UsageShow", 1);
     g_s.showUsage      = showUsage != 0;
+    g_s.limitKind      = (int)RegReadDword(k, L"LimitKind", LIMIT_NONE);
+    g_s.limitMB        = RegReadDword(k, L"LimitMB", 0);
+    g_s.limitDay       = (int)RegReadDword(k, L"LimitDay", 1);
+    g_s.limitStart     = (int)RegReadDword(k, L"LimitStart", 0);
+    g_s.limitDays      = (int)RegReadDword(k, L"LimitDays", 30);
+    RegReadString(k, L"LimitNetwork", g_s.limitNet, ARRAYSIZE(g_s.limitNet));
+    g_s.limitWarn      = RegReadDword(k, L"LimitWarn", 1) != 0;
+    g_s.limitAlertStart = (int)RegReadDword(k, L"LimitAlertStart", 0);
+    g_s.limitAlertLevel = (int)RegReadDword(k, L"LimitAlertLevel", 0);
+    if (g_s.limitKind < LIMIT_NONE || g_s.limitKind > LIMIT_PACK || !g_s.limitMB) g_s.limitKind = LIMIT_NONE;
+    if (g_s.limitDay < 1 || g_s.limitDay > 31) g_s.limitDay = 1;
+    if (g_s.limitDays < 1 || g_s.limitDays > 60) g_s.limitDays = 30;
     RegCloseKey(k);
     if (g_s.size < 0 || g_s.size > 2) g_s.size = 1;
     if (g_s.theme < 0 || g_s.theme > 2) g_s.theme = 0;
@@ -213,6 +236,16 @@ static void SaveSettings(void)
     RegSetValueExW(k, L"AutoInstallFailed", 0, REG_SZ, (const BYTE *)g_s.autoFailedTag,
                    (DWORD)((wcslen(g_s.autoFailedTag) + 1) * sizeof(wchar_t)));
     RegWriteDword(k, L"ShowUsage", (DWORD)g_s.showUsage);
+    RegWriteDword(k, L"LimitKind", (DWORD)g_s.limitKind);
+    RegWriteDword(k, L"LimitMB", g_s.limitMB);
+    RegWriteDword(k, L"LimitDay", (DWORD)g_s.limitDay);
+    RegWriteDword(k, L"LimitStart", (DWORD)g_s.limitStart);
+    RegWriteDword(k, L"LimitDays", (DWORD)g_s.limitDays);
+    RegSetValueExW(k, L"LimitNetwork", 0, REG_SZ, (const BYTE *)g_s.limitNet,
+                   (DWORD)((wcslen(g_s.limitNet) + 1) * sizeof(wchar_t)));
+    RegWriteDword(k, L"LimitWarn", (DWORD)g_s.limitWarn);
+    RegWriteDword(k, L"LimitAlertStart", (DWORD)g_s.limitAlertStart);
+    RegWriteDword(k, L"LimitAlertLevel", (DWORD)g_s.limitAlertLevel);
     RegDeleteValueW(k, L"UsageTrack");
     RegDeleteValueW(k, L"UsageShow");
     RegCloseKey(k);
@@ -300,6 +333,9 @@ static SysNetTotal   g_nets[SYS_MAX_NETS];      /* last 30 days by network */
 static int           g_netCount;
 static int           g_netsLeftOut;             /* virtual adapters not counted (VPN, WSL, Hyper-V) */
 static volatile LONG g_usageBusy;               /* a worker thread is reading */
+static BOOL          g_limitRead;               /* g_limitUsed is known for the current limit */
+static ULONG64       g_limitUsed;               /* bytes used in the limit's current period */
+static int32_t       g_limitReadStart;          /* the period g_limitUsed belongs to */
 static DWORD         g_usageFullTick, g_usageTodayTick;
 
 /* Today's local calendar date as a day number (see usage.h). */
@@ -449,12 +485,13 @@ static void FormatAmountText(ULONG64 b, wchar_t *out, size_t n)
 
 static HWND g_hwnd;                    /* the widget window (declared again below) */
 
+/* param: a SysUsage from RequestUsage with ->full and ->limit set; posted back when done. */
 static DWORD WINAPI UsageThread(LPVOID param)
 {
-    SysUsage *r = (SysUsage *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(SysUsage));
+    SysUsage *r = (SysUsage *)param;
     if (r) {
         HRESULT ro = RoInitialize(RO_INIT_MULTITHREADED);
-        SysUsage_Query(r, param != NULL);
+        SysUsage_Query(r, r->full);
         if (SUCCEEDED(ro)) RoUninitialize();
         if (!PostMessageW(g_hwnd, WM_APP_USAGE, 0, (LPARAM)r)) HeapFree(GetProcessHeap(), 0, r);
     }
@@ -462,12 +499,73 @@ static DWORD WINAPI UsageThread(LPVOID param)
     return 0;
 }
 
+static BOOL LimitSet(void) { return g_s.limitKind != LIMIT_NONE && g_s.limitMB; }
+
+/* The current period of the data limit; FALSE when a pack has run out. */
+static BOOL LimitPeriod(int32_t *start, int32_t *end)
+{
+    return Usage_LimitPeriod(g_s.limitKind, g_s.limitDay, g_s.limitStart, g_s.limitDays, Today(), start, end) != 0;
+}
+
 static void RequestUsage(BOOL full)
 {
     if (InterlockedCompareExchange(&g_usageBusy, 1, 0) != 0) return;   /* already reading */
-    HANDLE t = CreateThread(NULL, 0, UsageThread, full ? (LPVOID)1 : NULL, 0, NULL);
+    SysUsage *r = (SysUsage *)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(SysUsage));
+    if (!r) { InterlockedExchange(&g_usageBusy, 0); return; }
+    r->full = full;
+    if (LimitSet()) {
+        r->limit.active = 1;
+        LimitPeriod(&r->limit.startDay, &r->limit.endDay);
+        lstrcpynW(r->limit.net, g_s.limitNet, ARRAYSIZE(r->limit.net));
+    }
+    HANDLE t = CreateThread(NULL, 0, UsageThread, r, 0, NULL);
     if (t) CloseHandle(t);
-    else InterlockedExchange(&g_usageBusy, 0);
+    else { HeapFree(GetProcessHeap(), 0, r); InterlockedExchange(&g_usageBusy, 0); }
+}
+
+/* What the widget, tooltip and window show about the data limit. */
+typedef struct {
+    BOOL     known;          /* the amount used is known for the current period */
+    BOOL     running;        /* FALSE once a pack has run out */
+    ULONG64  limit, used;
+    int32_t  start, end;
+    int      percent;        /* used, in percent of the limit (can pass 100) */
+} LimitView;
+
+static void GetLimitView(LimitView *v)
+{
+    ZeroMemory(v, sizeof(*v));
+    if (!LimitSet()) return;
+    v->running = LimitPeriod(&v->start, &v->end);
+    v->limit = (ULONG64)g_s.limitMB * 1048576ULL;
+    v->known = g_limitRead && g_limitReadStart == v->start && g_usageState == USAGE_READ;
+    v->used = v->known ? g_limitUsed : 0;
+    v->percent = v->limit ? (int)(v->used / (v->limit / 100 ? v->limit / 100 : 1)) : 0;
+}
+
+static const wchar_t *const kMonthsShort[] = { L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun",
+                                               L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec" };
+
+/* "resets 1 Jan", "until 9 Jan", "ended 9 Jan" or "today" */
+static void LimitWhen(const LimitView *v, wchar_t *out, size_t n)
+{
+    int y, m, d;
+    if (g_s.limitKind == LIMIT_DAILY) { fmtw(out, n, L"today"); return; }
+    if (g_s.limitKind == LIMIT_MONTHLY) {
+        Usage_YMDFromDay(v->end, &y, &m, &d);
+        fmtw(out, n, L"resets %d %ls", d, kMonthsShort[m - 1]);
+        return;
+    }
+    Usage_YMDFromDay(v->end - 1, &y, &m, &d);              /* a pack's last day */
+    fmtw(out, n, v->running ? L"until %d %ls" : L"ended %d %ls", d, kMonthsShort[m - 1]);
+}
+
+/* Green-blue while there is plenty left, amber from 80%, red once it is used up. */
+static COLORREF LimitColor(const LimitView *v, BOOL dark)
+{
+    if (v->percent >= 100 || !v->running) return dark ? RGB(248, 113, 113) : RGB(220, 38, 38);
+    if (v->percent >= 80) return dark ? RGB(251, 191, 36) : RGB(217, 119, 6);
+    return dark ? RGB(79, 142, 240) : RGB(29, 95, 214);
 }
 
 /* v1.4.0 counted usage itself in this file; Windows' records replace it. */
@@ -491,7 +589,7 @@ static HICON           g_iconSmall, g_iconLarge;
 static NOTIFYICONDATAW g_nid;
 static BOOL            g_trayAdded;
 static BOOL            g_firstRun;
-enum { BALLOON_INFO, BALLOON_AVAILABLE, BALLOON_UPDATED, BALLOON_FAILED };
+enum { BALLOON_INFO, BALLOON_AVAILABLE, BALLOON_UPDATED, BALLOON_FAILED, BALLOON_LIMIT };
 static int             g_balloonKind;        /* what clicking the current tray notification does */
 static BOOL            g_manualCheckPending; /* the user asked; show the result even if an automatic check answers */
 static BOOL            g_updateManual;       /* the running download was started by the user */
@@ -583,8 +681,11 @@ static void ComputeLayout(void)
     GetTextExtentPoint32W(hdc, L"Today", 5, &sz);
     g_uLabelW = sz.cx;
     if (!g_s.oneLine) {
-        GetTextExtentPoint32W(hdc, L"7 days", 6, &sz);
-        if (sz.cx > g_uLabelW) g_uLabelW = sz.cx;
+        static const wchar_t *labels[] = { L"7 days", L"Left", L"Over", L"Ended" };
+        for (int i = 0; i < 4; i++) {
+            GetTextExtentPoint32W(hdc, labels[i], (int)wcslen(labels[i]), &sz);
+            if (sz.cx > g_uLabelW) g_uLabelW = sz.cx;
+        }
     }
     SelectObject(hdc, old);
     ReleaseDC(NULL, hdc);
@@ -634,13 +735,15 @@ static void DrawRow(HDC dc, int x, int y, BOOL down, double rate, COLORREF arrow
     TextOutW(dc, x + g_arrowW + g_gapA + g_numW + g_gapU, y, unit, (int)wcslen(unit));
 }
 
-static void DrawUsageRow(HDC dc, int x, int y, const wchar_t *label, ULONG64 bytes,
+static void FillColor(HDC dc, const RECT *r, COLORREF c);
+
+static void DrawUsageRow(HDC dc, int x, int y, const wchar_t *label, BOOL known, ULONG64 bytes,
                          COLORREF labelCol, COLORREF numCol, COLORREF unitCol)
 {
     wchar_t num[32];
     const wchar_t *unit = L"";
     SIZE sz;
-    if (g_usageState == USAGE_READ) FormatAmount(bytes, num, 32, &unit);
+    if (known) FormatAmount(bytes, num, 32, &unit);
     else lstrcpyW(num, L"\x2013");     /* not read yet, or not available */
 
     SetTextColor(dc, labelCol);
@@ -698,15 +801,36 @@ static void Paint(HWND hwnd)
         ULONG64 d1, u1, d7, u7;
         Usage_GetDay(&g_usage, today, &d1, &u1);
         Usage_Sum(&g_usage, today - 6, today, &d7, &u7);
+        LimitView lv;
+        GetLimitView(&lv);
         int sepX = rc.right - g_padX - g_usageW - g_sepW / 2 - 1;
         RECT line = { sepX, S(6), sepX + 1, rc.bottom - S(6) };
-        HBRUSH lineBrush = CreateSolidBrush(border);
-        FillRect(mem, &line, lineBrush);
-        DeleteObject(lineBrush);
+        if (lv.known) {
+            /* with a data limit the divider becomes a gauge that fills up as the data is used */
+            int pct = lv.running ? (lv.percent > 100 ? 100 : lv.percent) : 100;
+            line.left = sepX - S(1);
+            line.right = line.left + S(3);
+            FillColor(mem, &line, border);
+            RECT fill = line;
+            fill.top = line.bottom - (int)((LONG64)(line.bottom - line.top) * pct / 100);
+            if (pct > 0 && fill.top > line.bottom - 1) fill.top = line.bottom - 1;
+            FillColor(mem, &fill, LimitColor(&lv, dark));
+        } else {
+            FillColor(mem, &line, border);
+        }
+        BOOL read = g_usageState == USAGE_READ;
         int ux = rc.right - g_padX - g_usageW;
-        DrawUsageRow(mem, ux, g_padY, L"Today", d1 + u1, unitCol, numCol, unitCol);
-        if (!g_s.oneLine)
-            DrawUsageRow(mem, ux, g_padY + g_lineStep, L"7 days", d7 + u7, unitCol, numCol, unitCol);
+        DrawUsageRow(mem, ux, g_padY, L"Today", read, d1 + u1, unitCol, numCol, unitCol);
+        if (!g_s.oneLine) {
+            if (!LimitSet())
+                DrawUsageRow(mem, ux, g_padY + g_lineStep, L"7 days", read, d7 + u7, unitCol, numCol, unitCol);
+            else if (!lv.running)
+                DrawUsageRow(mem, ux, g_padY + g_lineStep, L"Ended", FALSE, 0, unitCol, numCol, unitCol);
+            else if (lv.used > lv.limit)
+                DrawUsageRow(mem, ux, g_padY + g_lineStep, L"Over", lv.known, lv.used - lv.limit, unitCol, numCol, unitCol);
+            else
+                DrawUsageRow(mem, ux, g_padY + g_lineStep, L"Left", lv.known, lv.limit - lv.used, unitCol, numCol, unitCol);
+        }
     }
     SelectObject(mem, oldFont);
 
@@ -967,18 +1091,29 @@ static void TrayUpdate(void)
     FormatRate(g_up, up, 32, &uu);
     FormatBytes(g_totalDown, td, 32);
     FormatBytes(g_totalUp, tu, 32);
-    if (g_s.showUsage && g_usageState == USAGE_READ) {
-        wchar_t day[32], week[32];
+    LimitView lv;
+    GetLimitView(&lv);
+    if ((g_s.showUsage && g_usageState == USAGE_READ) || lv.known) {
+        wchar_t day[32], week[32], line[64];
         int32_t today = Today();
         ULONG64 d1, u1, d7, u7;
         Usage_GetDay(&g_usage, today, &d1, &u1);
         Usage_Sum(&g_usage, today - 6, today, &d7, &u7);
         FormatAmountText(d1 + u1, day, 32);
         FormatAmountText(d7 + u7, week, 32);
+        if (lv.known) {                    /* the data limit replaces the 7 days (the tip holds 127 characters) */
+            wchar_t a[32], b[32];
+            FormatAmountText(lv.used > lv.limit ? lv.used - lv.limit : lv.limit - lv.used, a, 32);
+            FormatAmountText(lv.limit, b, 32);
+            if (!lv.running) fmtw(line, ARRAYSIZE(line), L"Data pack of %ls has ended", b);
+            else fmtw(line, ARRAYSIZE(line), lv.used > lv.limit ? L"Over by %ls (limit %ls)" : L"Left: %ls of %ls", a, b);
+        } else {
+            fmtw(line, ARRAYSIZE(line), L"Last 7 days: %ls", week);
+        }
         fmtw(g_nid.szTip, ARRAYSIZE(g_nid.szTip),
              L"Download: %ls %ls\nUpload: %ls %ls\nThis session: " ARROW_DN L" %ls  " ARROW_UP L" %ls\n"
-             L"Today: %ls   Last 7 days: %ls",
-             dn, du, up, uu, td, tu, day, week);
+             L"Today: %ls   %ls",
+             dn, du, up, uu, td, tu, day, line);
     } else {
         fmtw(g_nid.szTip, ARRAYSIZE(g_nid.szTip),
              L"Download: %ls %ls\nUpload: %ls %ls\nThis session: " ARROW_DN L" %ls  " ARROW_UP L" %ls",
@@ -1000,6 +1135,38 @@ static void ShowBalloon(int kind, const wchar_t *title, const wchar_t *text)
     Shell_NotifyIconW(NIM_MODIFY, &g_nid);
 }
 
+/* Warn once at 80% and once when the limit is used up, in each period. */
+static void CheckLimitAlerts(void)
+{
+    LimitView v;
+    GetLimitView(&v);
+    if (!v.known || !v.running || !g_s.limitWarn) return;
+    if (g_s.limitAlertStart != v.start) {          /* a new day, month or pack */
+        g_s.limitAlertStart = v.start;
+        g_s.limitAlertLevel = 0;
+        SaveSettings();
+    }
+    int level = v.percent >= 100 ? 100 : v.percent >= 80 ? 80 : 0;
+    if (level <= g_s.limitAlertLevel) return;
+    g_s.limitAlertLevel = level;
+    SaveSettings();
+
+    wchar_t used[32], limit[32], left[32], when[32], where[96] = L"", text[256];
+    FormatAmountText(v.used, used, 32);
+    FormatAmountText(v.limit, limit, 32);
+    FormatAmountText(v.used < v.limit ? v.limit - v.used : 0, left, 32);
+    LimitWhen(&v, when, 32);
+    if (g_s.limitNet[0]) fmtw(where, ARRAYSIZE(where), L" on %ls", g_s.limitNet);
+    if (level == 100) {
+        fmtw(text, ARRAYSIZE(text), L"%ls of %ls used%ls (%ls). Click to see your data usage.",
+             used, limit, where, when);
+        ShowBalloon(BALLOON_LIMIT, L"You've used your whole data limit", text);
+    } else {
+        fmtw(text, ARRAYSIZE(text), L"%ls of %ls used%ls. %ls left (%ls).", used, limit, where, left, when);
+        ShowBalloon(BALLOON_LIMIT, L"80% of your data limit is used", text);
+    }
+}
+
 static void TrayWelcome(void)
 {
     ShowBalloon(BALLOON_INFO, L"Net Speed Meter is running",
@@ -1015,7 +1182,7 @@ static BOOL UsageWindowOpen(void);
    the 30-day history every 10 minutes and whenever the date changes. */
 static void UsageTick(void)
 {
-    if (!g_s.showUsage && !UsageWindowOpen()) return;
+    if (!g_s.showUsage && !UsageWindowOpen() && !LimitSet()) return;
     DWORD now = GetTickCount();
     if (g_usageState == USAGE_UNREAD && !g_usageFullTick) g_usageFullTick = now - USAGE_FULL_MS;
     if (now - g_usageFullTick >= USAGE_FULL_MS || (g_usageState == USAGE_READ && g_usageDay != Today())) {
@@ -1226,9 +1393,46 @@ static void UsagePaint(HWND hwnd)
     static const wchar_t *names[] = { L"Today", L"Last 7 days", L"Last 30 days", L"This month" };
     int32_t from[4] = { today, today - 6, today - (CHART_DAYS - 1), today - (td - 1) };
     int gap = US(12), cw = (rc.right - 2 * pad - 3 * gap) / 4, ch = US(86);
+    LimitView lv;
+    GetLimitView(&lv);
     for (int i = 0; i < 4; i++) {
         RECT c = { pad + i * (cw + gap), y, pad + i * (cw + gap) + cw, y + ch };
         RoundBox(dc, &c, US(8), card, edge);
+        if (i == 3 && LimitSet()) {
+            /* the data limit: what's left (or over), and how much of it is used; the card is narrow,
+               so the big line holds only the amount */
+            wchar_t when[32], label[48], big[32], small[48], b[32];
+            LimitWhen(&lv, when, 32);
+            BOOL over = lv.known && lv.used > lv.limit;
+            if (!lv.running) fmtw(label, ARRAYSIZE(label), L"Pack %ls", when);           /* ended 9 Jan */
+            else if (g_s.limitKind == LIMIT_DAILY) fmtw(label, ARRAYSIZE(label), over ? L"Over today" : L"Left today");
+            else fmtw(label, ARRAYSIZE(label), over ? L"Over, %ls" : L"Left, %ls", when);
+            FormatAmountText(lv.limit, b, 32);
+            if (!lv.known) {
+                lstrcpyW(big, L"\x2013");
+                fmtw(small, ARRAYSIZE(small), g_usageState == USAGE_UNREAD ? L"Reading\x2026" : L"Limit %ls", b);
+            } else if (!lv.running) {
+                FormatAmountText(lv.used, big, 32);
+                fmtw(small, ARRAYSIZE(small), L"used of %ls", b);
+            } else {
+                FormatAmountText(over ? lv.used - lv.limit : lv.limit - lv.used, big, 32);
+                fmtw(small, ARRAYSIZE(small), L"%d%% of %ls used", lv.percent, b);
+            }
+            int x = c.left + US(14);
+            DrawTextAt(dc, g_uFontSmall, muted, x, c.top + US(10), label, TA_LEFT);
+            DrawTextAt(dc, g_uFontBig, ink, x, c.top + US(28), big, TA_LEFT);
+            DrawTextAt(dc, g_uFontSmall, muted, x, c.top + US(56), small, TA_LEFT);
+            RECT track = { x, c.bottom - US(12), c.right - US(14), c.bottom - US(8) };
+            FillColor(dc, &track, grid);
+            if (lv.known) {
+                int pct = lv.running ? (lv.percent > 100 ? 100 : lv.percent) : 100;
+                RECT fill = track;
+                fill.right = track.left + (int)((LONG64)(track.right - track.left) * pct / 100);
+                if (pct > 0 && fill.right == fill.left) fill.right++;
+                FillColor(dc, &fill, LimitColor(&lv, dark));
+            }
+            continue;
+        }
         ULONG64 dn, up;
         wchar_t total[32], a[32], b[32];
         Usage_Sum(&g_usage, from[i], today, &dn, &up);
@@ -1546,7 +1750,9 @@ static void ShowAbout(HWND hwnd)
         L"\x2022  Left-click the tray icon to show or hide the widget.\n"
         L"\x2022  Hover over the tray icon to see totals for this session.\n"
         L"\x2022  Double-click the widget for data usage in the last 30 days, from Windows' own "
-        L"records. To see today and the last 7 days on the widget: menu \x203A Data usage.\n\n"
+        L"records. To see today and the last 7 days on the widget: menu \x203A Data usage.\n"
+        L"\x2022  On a data plan or pack? Menu \x203A Data usage \x203A Data limit shows what's left "
+        L"and warns you at 80% and when it runs out.\n\n"
         L"Updates: new versions install automatically (change this under Updates).\n\n"
         L"Privacy: speeds and data usage are read from this PC's own network counters and records, "
         L"and are not saved or sent anywhere. No personal data is sent; the app contacts GitHub "
@@ -1857,6 +2063,205 @@ static void ScheduleUpdateCheck(HWND hwnd, UINT delayMs)
         SetTimer(hwnd, TIMER_UPDATE, delayMs, NULL);
 }
 
+/* ------------------------------------------------------------------------- */
+/* Data limit dialog                                                         */
+/* ------------------------------------------------------------------------- */
+
+static HWND g_limitDlg;                                 /* the dialog while it is open */
+
+static void DayToSystemTime(int32_t day, SYSTEMTIME *st)
+{
+    int y, m, d;
+    Usage_YMDFromDay(day, &y, &m, &d);
+    ZeroMemory(st, sizeof(*st));
+    st->wYear = (WORD)y;
+    st->wMonth = (WORD)m;
+    st->wDay = (WORD)d;
+}
+
+/* Only the boxes that belong to the chosen kind of limit can be typed in. */
+static void LimitDlgEnable(HWND dlg)
+{
+    BOOL monthly = IsDlgButtonChecked(dlg, IDC_LIMIT_MONTHLY) == BST_CHECKED;
+    BOOL pack = IsDlgButtonChecked(dlg, IDC_LIMIT_PACK) == BST_CHECKED;
+    EnableWindow(GetDlgItem(dlg, IDC_LIMIT_DAY), monthly);
+    EnableWindow(GetDlgItem(dlg, IDC_LIMIT_DAYS), pack);
+    EnableWindow(GetDlgItem(dlg, IDC_LIMIT_START), pack);
+}
+
+static BOOL LimitDlgError(HWND dlg, int focus, const wchar_t *msg)
+{
+    SetDlgItemTextW(dlg, IDC_LIMIT_ERROR, msg);
+    HWND c = GetDlgItem(dlg, focus);
+    SetFocus(c);
+    SendMessageW(c, EM_SETSEL, 0, -1);
+    MessageBeep(MB_ICONWARNING);
+    return FALSE;
+}
+
+/* Checks the boxes and saves the limit; FALSE (with a message in the dialog) if something is off. */
+static BOOL LimitDlgSave(HWND dlg)
+{
+    wchar_t text[32], *end = NULL;
+    GetDlgItemTextW(dlg, IDC_LIMIT_AMOUNT, text, ARRAYSIZE(text));
+    for (wchar_t *c = text; *c; c++) if (*c == L',') *c = L'.';   /* "1,5" means 1.5 */
+    double amount = wcstod(text, &end);
+    while (end && (*end == L' ' || *end == L'\t')) end++;
+    if (!text[0] || !end || *end || amount <= 0)
+        return LimitDlgError(dlg, IDC_LIMIT_AMOUNT, L"Enter the limit as a number, for example 10 or 1.5.");
+    BOOL gb = SendDlgItemMessageW(dlg, IDC_LIMIT_UNIT, CB_GETCURSEL, 0, 0) == 0;
+    double mb = gb ? amount * 1024.0 : amount;
+    if (mb < 1 || mb > 4000000000.0)
+        return LimitDlgError(dlg, IDC_LIMIT_AMOUNT, L"Enter a limit between 1 MB and about 3,800 TB.");
+
+    int kind = IsDlgButtonChecked(dlg, IDC_LIMIT_DAILY) == BST_CHECKED ? LIMIT_DAILY
+             : IsDlgButtonChecked(dlg, IDC_LIMIT_PACK) == BST_CHECKED  ? LIMIT_PACK : LIMIT_MONTHLY;
+    BOOL ok = FALSE;
+    int day = g_s.limitDay, days = g_s.limitDays, start = g_s.limitStart;
+    int32_t today = Today();
+    if (kind == LIMIT_MONTHLY) {
+        day = (int)GetDlgItemInt(dlg, IDC_LIMIT_DAY, &ok, FALSE);
+        if (!ok || day < 1 || day > 31)
+            return LimitDlgError(dlg, IDC_LIMIT_DAY, L"Enter the day of the month your data restarts on, from 1 to 31.");
+    } else if (kind == LIMIT_PACK) {
+        days = (int)GetDlgItemInt(dlg, IDC_LIMIT_DAYS, &ok, FALSE);
+        if (!ok || days < 1 || days > 60)
+            return LimitDlgError(dlg, IDC_LIMIT_DAYS, L"Enter how many days the pack lasts, from 1 to 60.");
+        SYSTEMTIME st = { 0 };
+        if (SendDlgItemMessageW(dlg, IDC_LIMIT_START, DTM_GETSYSTEMTIME, 0, (LPARAM)&st) != GDT_VALID)
+            return LimitDlgError(dlg, IDC_LIMIT_START, L"Choose the day you got the pack.");
+        start = Usage_DayFromYMD(st.wYear, st.wMonth, st.wDay);
+        if (start > today || start < today - 59)       /* Windows answers for the last 60 days */
+            return LimitDlgError(dlg, IDC_LIMIT_START, L"Choose a start day in the last 60 days.");
+    }
+
+    wchar_t net[64] = L"";
+    LRESULT sel = SendDlgItemMessageW(dlg, IDC_LIMIT_NET, CB_GETCURSEL, 0, 0);
+    if (sel > 0 && SendDlgItemMessageW(dlg, IDC_LIMIT_NET, CB_GETLBTEXTLEN, (WPARAM)sel, 0) < 64)
+        SendDlgItemMessageW(dlg, IDC_LIMIT_NET, CB_GETLBTEXT, (WPARAM)sel, (LPARAM)net);
+
+    DWORD newMB = (DWORD)(mb + 0.5);
+    BOOL changed = kind != g_s.limitKind || newMB != g_s.limitMB || day != g_s.limitDay ||
+                   days != g_s.limitDays || start != g_s.limitStart || wcscmp(net, g_s.limitNet);
+    g_s.limitKind = kind;
+    g_s.limitMB = newMB;
+    g_s.limitDay = day;
+    g_s.limitDays = days;
+    g_s.limitStart = start;
+    lstrcpynW(g_s.limitNet, net, ARRAYSIZE(g_s.limitNet));
+    g_s.limitWarn = IsDlgButtonChecked(dlg, IDC_LIMIT_WARN) == BST_CHECKED;
+    if (changed) {                                    /* warnings start over for a new limit */
+        g_s.limitAlertStart = 0;
+        g_s.limitAlertLevel = 0;
+        g_limitRead = FALSE;
+    }
+    SaveSettings();
+    return TRUE;
+}
+
+static INT_PTR CALLBACK LimitDlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
+{
+    (void)lp;
+    switch (msg) {
+    case WM_INITDIALOG: {
+        g_limitDlg = dlg;
+        SendMessageW(dlg, WM_SETICON, ICON_SMALL, (LPARAM)g_iconSmall);
+        SendMessageW(dlg, WM_SETICON, ICON_BIG, (LPARAM)g_iconLarge);
+
+        /* the limit: in GB when it is 1 GB or more */
+        DWORD mb = LimitSet() ? g_s.limitMB : 10 * 1024;
+        wchar_t text[32];
+        SendDlgItemMessageW(dlg, IDC_LIMIT_UNIT, CB_ADDSTRING, 0, (LPARAM)L"GB");
+        SendDlgItemMessageW(dlg, IDC_LIMIT_UNIT, CB_ADDSTRING, 0, (LPARAM)L"MB");
+        if (mb >= 1024) {
+            fmtw(text, ARRAYSIZE(text), L"%.2f", mb / 1024.0);
+            size_t n = wcslen(text);                  /* 10.00 -> 10, 1.50 -> 1.5 */
+            while (n && text[n - 1] == L'0') text[--n] = 0;
+            if (n && text[n - 1] == L'.') text[--n] = 0;
+            SendDlgItemMessageW(dlg, IDC_LIMIT_UNIT, CB_SETCURSEL, 0, 0);
+        } else {
+            fmtw(text, ARRAYSIZE(text), L"%lu", (unsigned long)mb);
+            SendDlgItemMessageW(dlg, IDC_LIMIT_UNIT, CB_SETCURSEL, 1, 0);
+        }
+        SetDlgItemTextW(dlg, IDC_LIMIT_AMOUNT, text);
+
+        /* networks used lately, so a phone's hotspot can be picked */
+        HWND net = GetDlgItem(dlg, IDC_LIMIT_NET);
+        SendMessageW(net, CB_ADDSTRING, 0, (LPARAM)L"All networks");
+        for (int i = 0; i < g_netCount; i++) SendMessageW(net, CB_ADDSTRING, 0, (LPARAM)g_nets[i].name);
+        LRESULT sel = 0;
+        if (g_s.limitNet[0]) {
+            sel = SendMessageW(net, CB_FINDSTRINGEXACT, 0, (LPARAM)g_s.limitNet);
+            if (sel == CB_ERR) sel = SendMessageW(net, CB_ADDSTRING, 0, (LPARAM)g_s.limitNet);
+        }
+        SendMessageW(net, CB_SETCURSEL, (WPARAM)(sel == CB_ERR ? 0 : sel), 0);
+
+        int kind = LimitSet() ? g_s.limitKind : LIMIT_MONTHLY;
+        CheckRadioButton(dlg, IDC_LIMIT_DAILY, IDC_LIMIT_PACK,
+                         kind == LIMIT_DAILY ? IDC_LIMIT_DAILY : kind == LIMIT_PACK ? IDC_LIMIT_PACK : IDC_LIMIT_MONTHLY);
+        SetDlgItemInt(dlg, IDC_LIMIT_DAY, (UINT)g_s.limitDay, FALSE);
+        SetDlgItemInt(dlg, IDC_LIMIT_DAYS, (UINT)g_s.limitDays, FALSE);
+        SendDlgItemMessageW(dlg, IDC_LIMIT_DAY, EM_LIMITTEXT, 2, 0);
+        SendDlgItemMessageW(dlg, IDC_LIMIT_DAYS, EM_LIMITTEXT, 2, 0);
+
+        /* a pack can have started up to 59 days ago */
+        int32_t today = Today();
+        SYSTEMTIME range[2], st;
+        DayToSystemTime(today - 59, &range[0]);
+        DayToSystemTime(today, &range[1]);
+        SendDlgItemMessageW(dlg, IDC_LIMIT_START, DTM_SETRANGE, GDTR_MIN | GDTR_MAX, (LPARAM)range);
+        int32_t start = g_s.limitKind == LIMIT_PACK && g_s.limitStart >= today - 59 && g_s.limitStart <= today
+                      ? g_s.limitStart : today;
+        DayToSystemTime(start, &st);
+        SendDlgItemMessageW(dlg, IDC_LIMIT_START, DTM_SETSYSTEMTIME, GDT_VALID, (LPARAM)&st);
+
+        CheckDlgButton(dlg, IDC_LIMIT_WARN, g_s.limitWarn ? BST_CHECKED : BST_UNCHECKED);
+        EnableWindow(GetDlgItem(dlg, IDC_LIMIT_REMOVE), LimitSet());
+        LimitDlgEnable(dlg);
+        return TRUE;
+    }
+
+    case WM_COMMAND:
+        switch (LOWORD(wp)) {
+        case IDC_LIMIT_DAILY: case IDC_LIMIT_MONTHLY: case IDC_LIMIT_PACK:
+            if (HIWORD(wp) == BN_CLICKED) LimitDlgEnable(dlg);
+            return TRUE;
+        case IDOK:
+            if (LimitDlgSave(dlg)) EndDialog(dlg, IDOK);
+            return TRUE;
+        case IDC_LIMIT_REMOVE:
+            g_s.limitKind = LIMIT_NONE;
+            g_s.limitAlertStart = g_s.limitAlertLevel = 0;
+            g_limitRead = FALSE;
+            SaveSettings();
+            EndDialog(dlg, IDOK);
+            return TRUE;
+        case IDCANCEL:
+            EndDialog(dlg, IDCANCEL);
+            return TRUE;
+        }
+        break;
+    }
+    return FALSE;
+}
+
+static void EditDataLimit(HWND hwnd)
+{
+    if (g_limitDlg) { SetForegroundWindow(g_limitDlg); return; }   /* one at a time */
+    INITCOMMONCONTROLSEX icc = { sizeof(icc), ICC_DATE_CLASSES };
+    InitCommonControlsEx(&icc);
+    RefreshUsageSoon();                                 /* fresh network names for the list */
+    INT_PTR r = DialogBoxParamW(g_inst, MAKEINTRESOURCEW(IDD_LIMIT), hwnd, LimitDlgProc, 0);
+    g_limitDlg = NULL;
+    if (r == IDOK) {
+        Relayout(hwnd);
+        RefreshUsageSoon();
+        InvalidateRect(hwnd, NULL, FALSE);
+        TrayUpdate();
+        RefreshUsageWindow(FALSE);
+    }
+}
+
 static void OnCommand(HWND hwnd, UINT cmd)
 {
     switch (cmd) {
@@ -1884,6 +2289,7 @@ static void OnCommand(HWND hwnd, UINT cmd)
         TrayUpdate();
         break;
     case IDM_USAGE_STATS:   OpenUsageWindow(); break;
+    case IDM_USAGE_LIMIT:   EditDataLimit(hwnd); break;
     case IDM_USAGE_WINDOWS: ShellExecuteW(NULL, L"open", L"ms-settings:datausage", NULL, NULL, SW_SHOWNORMAL); break;
     case IDM_TASKBAR:    MoveToTaskbar(hwnd); break;
     case IDM_RESETPOS:   g_s.showWidget = 1; ResetPosition(hwnd); GuardTick(hwnd); break;
@@ -1925,6 +2331,7 @@ static void OnCommand(HWND hwnd, UINT cmd)
 
 static void ShowMenu(HWND hwnd)
 {
+    if (g_limitDlg) { SetForegroundWindow(g_limitDlg); return; }   /* finish the Data limit dialog first */
     POINT pt;
     GetCursorPos(&pt);
 
@@ -1986,6 +2393,7 @@ static void ShowMenu(HWND hwnd)
     AddCheck(md, IDM_USAGE_SHOW, L"Show today and last 7 days on the widget", g_s.showUsage);
     AppendMenuW(md, MF_SEPARATOR, 0, NULL);
     AppendMenuW(md, MF_STRING, IDM_USAGE_STATS, L"Last 30 days\x2026\tDouble-click");
+    AppendMenuW(md, MF_STRING | (LimitSet() ? MF_CHECKED : 0), IDM_USAGE_LIMIT, L"Data limit\x2026");
     AppendMenuW(md, MF_STRING, IDM_USAGE_WINDOWS, L"Windows data usage settings");
     AppendMenuW(m, MF_POPUP, (UINT_PTR)md, L"Data usage");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
@@ -2157,6 +2565,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case NIN_BALLOONUSERCLICK:
             if (g_balloonKind == BALLOON_AVAILABLE || g_balloonKind == BALLOON_FAILED) StartUpdate(hwnd, TRUE);
             else if (g_balloonKind == BALLOON_UPDATED) Update_OpenReleaseNotes(APP_VERSION_STR);
+            else if (g_balloonKind == BALLOON_LIMIT) OpenUsageWindow();
             break;
         }
         return 0;
@@ -2185,6 +2594,10 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         SaveSettings();
         return 0;
 
+    case WM_COMMAND:
+        if (!lp) OnCommand(hwnd, LOWORD(wp));   /* a menu command (lParam is 0, not a control) */
+        return 0;
+
     case WM_APP_USAGE: {
         SysUsage *r = (SysUsage *)lp;
         g_usageHr = r->hr;
@@ -2199,6 +2612,11 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             }
             Usage_Set(&g_usage, r->today, r->todayDown, r->todayUp);
             g_usageState = USAGE_READ;
+            if (r->limit.active && r->limitRead) {
+                g_limitUsed = r->limitDown + r->limitUp;
+                g_limitReadStart = r->limit.startDay;
+                g_limitRead = TRUE;
+            }
         } else if (r->full || g_usageState != USAGE_READ) {
             g_usageState = USAGE_UNAVAILABLE;           /* keep earlier numbers if only today failed */
         }
@@ -2212,6 +2630,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         if (IsWindowVisible(hwnd)) InvalidateRect(hwnd, NULL, FALSE);
         TrayUpdate();
         RefreshUsageWindow(FALSE);
+        CheckLimitAlerts();
         return 0;
     }
 

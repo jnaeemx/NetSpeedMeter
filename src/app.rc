@@ -8,6 +8,32 @@ IDI_APP ICON "app.ico"
 
 1 24 "app.manifest"
 
+/* Right-click > Data usage > Data limit (dialog units; Windows scales them for the screen) */
+IDD_LIMIT DIALOGEX 0, 0, 268, 196
+STYLE DS_SETFONT | DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Data limit"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "Enter the data in your plan or pack. The widget shows what's left, and you get a warning at 80% and when it runs out.", IDC_STATIC, 10, 8, 248, 20
+    LTEXT           "&Limit:", IDC_STATIC, 10, 36, 52, 9
+    EDITTEXT        IDC_LIMIT_AMOUNT, 66, 34, 54, 13, ES_AUTOHSCROLL
+    COMBOBOX        IDC_LIMIT_UNIT, 124, 34, 36, 60, CBS_DROPDOWNLIST | WS_TABSTOP
+    LTEXT           "&Network:", IDC_STATIC, 10, 56, 52, 9
+    COMBOBOX        IDC_LIMIT_NET, 66, 54, 192, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTORADIOBUTTON "Every &day", IDC_LIMIT_DAILY, 10, 78, 120, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "Every &month, starting again on day", IDC_LIMIT_MONTHLY, 10, 94, 134, 10
+    EDITTEXT        IDC_LIMIT_DAY, 148, 92, 22, 13, ES_NUMBER
+    AUTORADIOBUTTON "A &pack that lasts", IDC_LIMIT_PACK, 10, 110, 74, 10
+    EDITTEXT        IDC_LIMIT_DAYS, 86, 108, 22, 13, ES_NUMBER
+    LTEXT           "days, from", IDC_STATIC, 112, 110, 40, 9
+    CONTROL         "", IDC_LIMIT_START, "SysDateTimePick32", WS_TABSTOP, 154, 108, 76, 13
+    AUTOCHECKBOX    "&Warn me at 80% and when it runs out", IDC_LIMIT_WARN, 10, 132, 248, 10, WS_GROUP | WS_TABSTOP
+    LTEXT           "", IDC_LIMIT_ERROR, 10, 148, 248, 18
+    PUSHBUTTON      "&Remove limit", IDC_LIMIT_REMOVE, 10, 174, 64, 14
+    DEFPUSHBUTTON   "Save", IDOK, 146, 174, 54, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 204, 174, 54, 14
+END
+
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION     APP_VER_MAJOR,APP_VER_MINOR,APP_VER_PATCH,0
 PRODUCTVERSION  APP_VER_MAJOR,APP_VER_MINOR,APP_VER_PATCH,0

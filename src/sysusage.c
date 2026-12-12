@@ -188,6 +188,11 @@ HRESULT SysUsage_Query(SysUsage *out, int full)
     INT64 todayStart, historyStart, dayStart[SYS_DAYS + 1];
     if (!LocalMidnight(out->today, &todayStart) || !LocalMidnight(out->firstDay, &historyStart))
         return out->hr = HRESULT_FROM_WIN32(GetLastError());
+    INT64 limitStart = 0, limitEnd = 0;
+    BOOL limitWanted = out->limit.active && LocalMidnight(out->limit.startDay, &limitStart) &&
+                       LocalMidnight(out->limit.endDay, &limitEnd);
+    if (limitWanted && limitEnd > now) limitEnd = now;  /* Windows answers up to now */
+    int limitCalls = 0, limitOk = 0;
 
     static const wchar_t cls[] = L"Windows.Networking.Connectivity.NetworkInformation";
     HSTRING name = NULL;
@@ -261,6 +266,15 @@ HRESULT SysUsage_Query(SysUsage *out, int full)
         }
         uint64_t netDown = 0, netUp = 0, d1 = 0, u1 = 0;
         UINT32 count = 0;
+        if (limitWanted && (!out->limit.net[0] || !wcscmp(out->limit.net, nets[i].label))) {
+            uint64_t ld = 0, lu = 0;
+            limitCalls++;
+            if (limitEnd <= limitStart) limitOk++;                       /* nothing to count yet */
+            else if (SUCCEEDED(Usage(profile2, limitStart, limitEnd, TOTAL, &ld, &lu, 1, &count))) {
+                limitOk++;
+                if (count) { out->limitDown += ld; out->limitUp += lu; }
+            }
+        }
         if (now > todayStart && SUCCEEDED(Usage(profile2, todayStart, now, TOTAL, &d1, &u1, 1, &count)) && count) {
             out->todayDown += d1;
             out->todayUp += u1;
@@ -293,6 +307,8 @@ HRESULT SysUsage_Query(SysUsage *out, int full)
     }
     RtRelease(profiles);
     RtRelease(statics);
+    /* a limit on a network that has no profile now simply has nothing used */
+    out->limitRead = limitWanted && SUCCEEDED(hr) && (limitCalls == 0 || limitOk > 0);
     if (SUCCEEDED(hr) && !g_callsOk && FAILED(g_firstErr)) {   /* every call failed */
         hr = g_firstErr;
         out->failedStep = g_firstErrStep;

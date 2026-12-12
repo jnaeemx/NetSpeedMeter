@@ -42,6 +42,7 @@ Windows 11 has no built-in network speed indicator on the taskbar. Net Speed Met
 - Stays on top, and hides itself while a game or video is full screen
 - Tray icon: hover to see speeds and how much you used this session
 - **Data usage** from Windows' own records: today and the last 7 days beside the speeds (optional), and a window with a 30-day chart and the networks used
+- **Data limit** for a data plan or pack (daily, monthly or for a number of days, on all networks or just one such as a phone hotspot): the widget shows what's left and warns you at 80% and when it runs out
 - Units in KB/s · MB/s or Kbps · Mbps, three text sizes, one or two rows
 - Dark, light or "match Windows" theme, adjustable opacity
 - Choose one network adapter or count them all
@@ -77,6 +78,7 @@ Every release is built automatically from the public source code in this reposit
 | Speeds and session totals | Hover over the tray icon |
 | Data usage on the widget | Right-click › Data usage › Show today and last 7 days on the widget |
 | Last 30 days of data usage | Double-click the widget |
+| Data limit for a plan or pack | Right-click › Data usage › Data limit… |
 | Put it next to the clock | Right-click › Move onto taskbar |
 | Quit | Right-click › Exit |
 

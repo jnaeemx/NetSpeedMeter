@@ -55,6 +55,21 @@ public static class Win {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, System.Text.StringBuilder sb, int n);
     public static string ClassOf(IntPtr h) { var sb = new System.Text.StringBuilder(128); GetClassName(h, sb, 128); return sb.ToString(); }
     [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int ht, bool repaint);
+    public static IntPtr FindTitled(string cls, string title) { return FindWindow(cls, title); }
+    [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr dlg, int id);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, string l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, System.Text.StringBuilder l);
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+    public static void SetItemText(IntPtr dlg, int id, string text) { SendMessage(GetDlgItem(dlg, id), 0x000C /* WM_SETTEXT */, IntPtr.Zero, text); }
+    public static string ItemText(IntPtr dlg, int id) {
+        var sb = new System.Text.StringBuilder(256);
+        SendMessage(GetDlgItem(dlg, id), 0x000D /* WM_GETTEXT */, (IntPtr) 256, sb);
+        return sb.ToString();
+    }
+    public static void SetCheck(IntPtr dlg, int id, bool on) { SendMessage(GetDlgItem(dlg, id), 0x00F1 /* BM_SETCHECK */, (IntPtr) (on ? 1 : 0), IntPtr.Zero); }
+    public static void SelectItem(IntPtr dlg, int id, int index) { SendMessage(GetDlgItem(dlg, id), 0x014E /* CB_SETCURSEL */, (IntPtr) index, IntPtr.Zero); }
+    public static int ItemCount(IntPtr dlg, int id) { return (int) SendMessage(GetDlgItem(dlg, id), 0x0146 /* CB_GETCOUNT */, IntPtr.Zero, IntPtr.Zero); }
+    public static void Press(IntPtr dlg, int id) { SendMessage(dlg, 0x0111 /* WM_COMMAND */, (IntPtr) id, GetDlgItem(dlg, id)); }
     [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
@@ -131,7 +146,7 @@ function Stop-App($p) {
 }
 
 # Opens the Data usage window the way a double-click on the widget does, then checks and captures it.
-function Check-UsageWindow([IntPtr] $widget, [string] $name, [int[]] $barColor, [string] $widgetText) {
+function Check-UsageWindow([IntPtr] $widget, [string] $name, [int[]] $barColor, [string] $widgetText, [switch] $Quiet) {
     [Win]::PostMessage($widget, 0x0203 <# WM_LBUTTONDBLCLK #>, [IntPtr] 1, [IntPtr] ((10 -shl 16) -bor 10)) | Out-Null
     Start-Sleep -Seconds 2
     $u = [Win]::Find('NetSpeedMeterUsage')
@@ -140,7 +155,8 @@ function Check-UsageWindow([IntPtr] $widget, [string] $name, [int[]] $barColor, 
     $bmp = [Win]::Capture($u)
     $bmp.Save((Join-Path $Out "$name-data-usage.png"), [System.Drawing.Imaging.ImageFormat]::Png)
     $bars = [Win]::CountColor($bmp, $barColor[0], $barColor[1], $barColor[2], 3)
-    Note "$name - $widgetText; Data usage window $($c.Right) x $($c.Bottom) px (DPI $([Win]::GetDpiForWindow($u))), chart: $bars bar pixels."
+    $script:usageText = "$name - $widgetText; Data usage window $($c.Right) x $($c.Bottom) px (DPI $([Win]::GetDpiForWindow($u))), chart: $bars bar pixels."
+    if (-not $Quiet) { Note $script:usageText }   # GitHub shows only 10 notes, so some are merged
     if ($script:expectBars -and $bars -lt 20) { Fail "$name - the chart shows no bars although Windows recorded data use." }
     [Win]::PostMessage($u, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null
     Start-Sleep -Milliseconds 500
@@ -328,10 +344,74 @@ $p = Start-App
 $w = [Win]::Find('NetSpeedMeterWidget')
 $r = Get-Rect $w
 $narrowW = $r.Right - $r.Left
-Note "Data usage off the widget - widget $narrowW x $($r.Bottom - $r.Top) px."
+$offText = "Data usage off the widget - widget $narrowW x $($r.Bottom - $r.Top) px."
 if ($narrowW -ge $wideW) { Fail "The widget should be narrower without data usage ($narrowW vs $wideW px)." }
 [Win]::Capture($w).Save((Join-Path $Out 'light-usage-off-widget.png'), [System.Drawing.Imaging.ImageFormat]::Png)
 Stop-App $p
+
+# --- 3b. a data limit: the dialog checks what is typed, saves it, and can remove it --
+# Opened the way the menu does (Data usage > Data limit, command 150), then filled in
+# like a person would: first a wrong amount, then a 1.5 GB pack for 7 days from today.
+Set-Settings @{ Theme = 2; OneLine = 0; ShowUsage = 1; LimitKind = 0 }
+$p = Start-App
+$w = [Win]::Find('NetSpeedMeterWidget')
+$problems = @()
+function Open-LimitDialog {
+    [Win]::PostMessage($w, 0x0111 <# WM_COMMAND #>, [IntPtr] 150, [IntPtr]::Zero) | Out-Null
+    for ($i = 0; $i -lt 20; $i++) {
+        Start-Sleep -Milliseconds 250
+        $d = [Win]::FindTitled('#32770', 'Data limit')
+        if ($d -ne [IntPtr]::Zero) { Start-Sleep -Milliseconds 300; return $d }
+    }
+    return [IntPtr]::Zero
+}
+$d = Open-LimitDialog
+if ($d -eq [IntPtr]::Zero) { $problems += 'the dialog did not open' }
+else {
+    $defaults = "$([Win]::ItemText($d, 201)) $([Win]::ItemText($d, 202))"
+    if ($defaults -ne '10 GB') { $problems += "it suggests '$defaults' instead of 10 GB" }
+    if ([Win]::ItemCount($d, 203) -lt 1) { $problems += 'the network list is empty' }
+    [Win]::Capture($d).Save((Join-Path $Out 'data-limit-dialog.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+
+    [Win]::SetItemText($d, 201, 'lots')
+    [Win]::Press($d, 1)                                              # Save
+    Start-Sleep -Milliseconds 500
+    $err = [Win]::ItemText($d, 212)
+    if (-not [Win]::IsWindowVisible($d)) { $problems += 'it saved the amount "lots"' }
+    elseif (-not $err) { $problems += 'no message for the amount "lots"' }
+
+    [Win]::SetItemText($d, 201, '1.5')
+    [Win]::SelectItem($d, 202, 0)                                    # GB
+    [Win]::SetCheck($d, 205, $false); [Win]::SetCheck($d, 204, $false); [Win]::SetCheck($d, 207, $true)
+    [Win]::Press($d, 207)                                            # pack: its boxes turn on
+    [Win]::SetItemText($d, 208, '7')
+    [Win]::Press($d, 1)
+    Start-Sleep -Milliseconds 800
+    if ([Win]::IsWindowVisible($d)) { $problems += "it did not save a 1.5 GB pack ($([Win]::ItemText($d, 212)))" }
+    $v = Get-ItemProperty $key
+    $today = ((Get-Date).Date - [datetime] '1970-01-01').Days
+    if ($v.LimitKind -ne 3 -or $v.LimitMB -ne 1536 -or $v.LimitDays -ne 7 -or $v.LimitStart -ne $today) {
+        $problems += "saved kind $($v.LimitKind), $($v.LimitMB) MB, $($v.LimitDays) days from day $($v.LimitStart) (expected 3, 1536, 7, $today)"
+    }
+}
+Start-Sleep -Seconds 2
+$r = Get-Rect $w
+[Win]::Capture($w).Save((Join-Path $Out 'data-limit-widget.png'), [System.Drawing.Imaging.ImageFormat]::Png)
+Check-UsageWindow $w 'data-limit' @(29, 95, 214) "widget $($r.Right - $r.Left) x $($r.Bottom - $r.Top) px" -Quiet
+
+$d = Open-LimitDialog
+if ($d -eq [IntPtr]::Zero) { $problems += 'the dialog did not open a second time' }
+else {
+    $again = "$([Win]::ItemText($d, 201)) $([Win]::ItemText($d, 202)), $([Win]::ItemText($d, 208)) days"
+    if ($again -ne '1.5 GB, 7 days') { $problems += "it shows the saved limit as '$again'" }
+    [Win]::Press($d, 211)                                            # Remove limit
+    Start-Sleep -Milliseconds 800
+    if ((Get-ItemProperty $key).LimitKind -ne 0) { $problems += 'Remove limit did not remove it' }
+}
+Stop-App $p
+if ($problems) { foreach ($x in $problems) { Fail "Data limit - $x." } }
+$limitText = if ($problems) { 'Data limit: see the errors.' } else { 'Data limit: the dialog refuses a wrong amount, saves a 1.5 GB pack for 7 days, shows it again and removes it.' }
+Note "$offText $limitText With the limit, $($script:usageText)"
 
 # --- 4. clicking the taskbar must not hide a widget that sits on it ------------
 # The released version (from GitHub) is measured too, to show the difference.

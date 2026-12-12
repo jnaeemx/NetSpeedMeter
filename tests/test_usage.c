@@ -73,6 +73,33 @@ int main(void)
     Usage_Sum(&a, today - 6, today, &dn, &up);
     CHECK(dn == 32 && up == 10);
 
+    /* data limit periods */
+    int32_t st, en;
+    CHECK(Usage_DaysInMonth(2024, 2) == 29 && Usage_DaysInMonth(2026, 2) == 28 && Usage_DaysInMonth(2100, 2) == 28);
+    CHECK(Usage_DaysInMonth(2000, 2) == 29 && Usage_DaysInMonth(2026, 4) == 30 && Usage_DaysInMonth(2026, 12) == 31);
+    CHECK(Usage_LimitPeriod(LIMIT_DAILY, 0, 0, 0, today, &st, &en) == 1 && st == today && en == today + 1);
+    /* monthly, resetting on the 1st: 1 Dec .. 1 Jan */
+    CHECK(Usage_LimitPeriod(LIMIT_MONTHLY, 1, 0, 0, today, &st, &en) == 1);
+    CHECK(st == Usage_DayFromYMD(2026, 12, 1) && en == Usage_DayFromYMD(2027, 1, 1));
+    /* resetting on the 15th, today the 10th: 15 Nov .. 15 Dec */
+    Usage_LimitPeriod(LIMIT_MONTHLY, 15, 0, 0, today, &st, &en);
+    CHECK(st == Usage_DayFromYMD(2026, 11, 15) && en == Usage_DayFromYMD(2026, 12, 15));
+    /* on the reset day itself a new period starts */
+    Usage_LimitPeriod(LIMIT_MONTHLY, 10, 0, 0, today, &st, &en);
+    CHECK(st == today && en == Usage_DayFromYMD(2027, 1, 10));
+    /* the 31st in short months: 31 Jan, 28 Feb, 31 Mar */
+    Usage_LimitPeriod(LIMIT_MONTHLY, 31, 0, 0, Usage_DayFromYMD(2026, 2, 20), &st, &en);
+    CHECK(st == Usage_DayFromYMD(2026, 1, 31) && en == Usage_DayFromYMD(2026, 2, 28));
+    Usage_LimitPeriod(LIMIT_MONTHLY, 31, 0, 0, Usage_DayFromYMD(2026, 2, 28), &st, &en);
+    CHECK(st == Usage_DayFromYMD(2026, 2, 28) && en == Usage_DayFromYMD(2026, 3, 31));
+    /* January going back to December */
+    Usage_LimitPeriod(LIMIT_MONTHLY, 20, 0, 0, Usage_DayFromYMD(2027, 1, 5), &st, &en);
+    CHECK(st == Usage_DayFromYMD(2026, 12, 20) && en == Usage_DayFromYMD(2027, 1, 20));
+    /* a 30-day pack bought 3 days ago, and one that has run out */
+    CHECK(Usage_LimitPeriod(LIMIT_PACK, 0, today - 3, 30, today, &st, &en) == 1 && st == today - 3 && en == today + 27);
+    CHECK(Usage_LimitPeriod(LIMIT_PACK, 0, today - 7, 7, today, &st, &en) == 0 && en == today);
+    CHECK(Usage_LimitPeriod(LIMIT_PACK, 0, today - 6, 7, today, &st, &en) == 1);   /* last day */
+
     if (failures) {
         printf("%d test(s) failed\n", failures);
         return 1;

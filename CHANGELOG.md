@@ -9,6 +9,13 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+### Added
+- **Data limit** for a data plan or a mobile data pack: right-click › Data usage › Data limit…, enter how much data you have, and choose whether it is for every day, every month (restarting on the day your plan does) or a pack that lasts a number of days. It can count all networks or just one, such as your phone's hotspot.
+  - The widget shows how much is **left**, and the line between the speeds and the data usage fills up as you use it: blue, amber from 80%, red when it is used up.
+  - You get a notification at 80% and when the limit is used up (once each per day, month or pack; you can switch them off).
+  - The Data usage window shows what's left, the percentage used and when the limit restarts.
+  - Like the rest of the data usage, it is read from Windows' own records, so data used while the app wasn't running counts too.
+
 ## [1.4.5] - 2026-12-10
 
 ### Fixed

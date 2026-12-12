@@ -35,3 +35,16 @@ void Usage_Set(UsageLog *log, int32_t day, uint64_t down, uint64_t up);
 void Usage_GetDay(const UsageLog *log, int32_t day, uint64_t *down, uint64_t *up);
 /* Totals for the days first..last, both included. */
 void Usage_Sum(const UsageLog *log, int32_t first, int32_t last, uint64_t *down, uint64_t *up);
+
+/* ---- Data limits ---------------------------------------------------------- */
+
+enum { LIMIT_NONE, LIMIT_DAILY, LIMIT_MONTHLY, LIMIT_PACK };
+
+int Usage_DaysInMonth(int year, int month);
+
+/* The period a data limit counts over, as day numbers: *start is its first day and
+   *end the day after its last. Monthly limits restart on resetDay (1-31; in shorter
+   months, on the last day). A pack runs packDays from packStart. Returns 1 while the
+   period is running, 0 when a pack has ended (or has not started yet). */
+int Usage_LimitPeriod(int kind, int resetDay, int32_t packStart, int packDays, int32_t today,
+                      int32_t *start, int32_t *end);

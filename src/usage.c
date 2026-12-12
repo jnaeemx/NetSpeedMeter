@@ -116,3 +116,48 @@ void Usage_Sum(const UsageLog *log, int32_t first, int32_t last, uint64_t *down,
     *down = d;
     *up = u;
 }
+
+/* ------------------------------------------------------------------------- */
+/* Data limits                                                               */
+/* ------------------------------------------------------------------------- */
+
+int Usage_DaysInMonth(int year, int month)
+{
+    static const int days[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    if (month < 1 || month > 12) return 30;
+    if (month == 2 && ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0)) return 29;
+    return days[month - 1];
+}
+
+/* The reset day in a given month (a 31st becomes the 30th, or the 28th/29th in February). */
+static int32_t ResetDayIn(int year, int month, int resetDay)
+{
+    int dim = Usage_DaysInMonth(year, month);
+    return Usage_DayFromYMD(year, month, resetDay < dim ? resetDay : dim);
+}
+
+int Usage_LimitPeriod(int kind, int resetDay, int32_t packStart, int packDays, int32_t today,
+                      int32_t *start, int32_t *end)
+{
+    if (kind == LIMIT_MONTHLY) {
+        int y, m, d;
+        if (resetDay < 1) resetDay = 1;
+        if (resetDay > 31) resetDay = 31;
+        Usage_YMDFromDay(today, &y, &m, &d);
+        int32_t thisReset = ResetDayIn(y, m, resetDay);
+        int py = m == 1 ? y - 1 : y, pm = m == 1 ? 12 : m - 1;
+        int ny = m == 12 ? y + 1 : y, nm = m == 12 ? 1 : m + 1;
+        if (today >= thisReset) { *start = thisReset; *end = ResetDayIn(ny, nm, resetDay); }
+        else                    { *start = ResetDayIn(py, pm, resetDay); *end = thisReset; }
+        return 1;
+    }
+    if (kind == LIMIT_PACK) {
+        if (packDays < 1) packDays = 1;
+        *start = packStart;
+        *end = packStart + packDays;
+        return today >= *start && today < *end;
+    }
+    *start = today;                       /* daily (and the fallback) */
+    *end = today + 1;
+    return 1;
+}

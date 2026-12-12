@@ -18,6 +18,13 @@ typedef struct {
     uint64_t down, up;       /* last 30 days, today included */
 } SysNetTotal;
 
+/* A data limit to measure: bytes used on one network (or all) from a day on. */
+typedef struct {
+    int      active;
+    int32_t  startDay, endDay;  /* day numbers: first day, and the day after the last */
+    wchar_t  net[64];        /* network name; empty = all networks */
+} SysLimit;
+
 typedef struct {
     HRESULT  hr;             /* S_OK, or why Windows' records could not be read */
     int      full;           /* history and networks filled in, not only today */
@@ -31,8 +38,11 @@ typedef struct {
                                 4 usage request, 5 Windows' answer, 6 reading the answer */
     int      netCount;       /* full: networks with any use, most used first */
     SysNetTotal nets[SYS_MAX_NETS];
+    SysLimit limit;          /* what was asked for */
+    int      limitRead;      /* the limit's use below was read */
+    uint64_t limitDown, limitUp;
 } SysUsage;
 
-/* Fills *out (zero it first). Blocking: call it on a worker thread after
-   RoInitialize(RO_INIT_MULTITHREADED). Returns out->hr. */
+/* Fills *out (zero it first; set out->limit to also measure a data limit). Blocking:
+   call it on a worker thread after RoInitialize(RO_INIT_MULTITHREADED). Returns out->hr. */
 HRESULT SysUsage_Query(SysUsage *out, int full);
