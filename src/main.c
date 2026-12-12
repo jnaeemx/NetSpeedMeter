@@ -47,6 +47,7 @@
 #include "update.h"
 #include "usage.h"
 #include "sysusage.h"
+#include "taskbar.h"
 
 #define APP_NAME     L"Net Speed Meter"
 #define APP_VERSION  APP_VERSION_DISPLAY_W   /* what people see, e.g. "1.2" */
@@ -67,6 +68,7 @@
 #define WM_APP_UPDATE (WM_APP + 3)
 #define WM_APP_DOWNLOAD (WM_APP + 4)
 #define WM_APP_USAGE (WM_APP + 5)   /* lParam: SysUsage* from the worker thread (freed by the receiver) */
+#define WM_APP_TASKBAR (WM_APP + 6) /* lParam: TaskbarItems* from taskbar.c (freed by the receiver) */
 #define TIMER_SAMPLE 1
 #define TIMER_GUARD  2
 #define TIMER_UPDATE 3
@@ -89,6 +91,7 @@ enum {
     IDM_UPDATE_INSTALL, IDM_UPDATE_CHECK, IDM_UPDATE_AUTO, IDM_UPDATE_AUTOINSTALL, IDM_WHATSNEW, IDM_WEBSITE,
     IDM_USAGE_SHOW, IDM_USAGE_STATS, IDM_USAGE_WINDOWS,
     IDM_USAGE_LIMIT = 150,           /* fixed: tests/windows_check.ps1 opens the dialog with it */
+    IDM_TASKBAR_ON = 151,            /* fixed: the Windows check puts the widget on the taskbar with it */
     IDM_OPACITY_BASE = 200,           /* 200 + percent/10 */
     IDM_ADAPTER_AUTO = 300,
     IDM_ADAPTER_BASE = 301            /* 301 .. 301+MAX_MENU_IF */
@@ -97,6 +100,9 @@ enum {
 /* ------------------------------------------------------------------------- */
 /* Settings                                                                  */
 /* ------------------------------------------------------------------------- */
+
+enum { DOCK_NONE, DOCK_TRAY, DOCK_START };
+#define DOCK_GAP 6           /* usual distance from the tray, 96-DPI pixels */
 
 typedef struct {
     int x, y, hasPos;
@@ -120,12 +126,14 @@ typedef struct {
     int limitWarn;           /* warn at 80% and 100% */
     int limitAlertStart;     /* period (its first day) the warnings below were given for */
     int limitAlertLevel;     /* 0, 80 or 100: the last warning given in that period */
+    int dock;                /* DOCK_NONE, or on the taskbar: DOCK_TRAY (next to the tray) or DOCK_START */
+    int dockGap;             /* docked: distance from the tray (or the start of the taskbar), 96-DPI pixels */
 } Settings;
 
 static BOOL g_installerChoice;   /* set when the installer recorded the user's choices */
 /* Automatic updates are on by default (installer users choose on the components page). */
 static Settings g_s = { 0, 0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 100, 0, 1, L"", 1, L"", 0,
-                        LIMIT_NONE, 0, 1, 0, 30, L"", 1, 0, 0 };
+                        LIMIT_NONE, 0, 1, 0, 30, L"", 1, 0, 0, DOCK_NONE, DOCK_GAP };
 #define SETTINGS_VERSION 2   /* 2 = v1.3: automatic updates on by default */
 static DWORD g_settingsVersion;
 
@@ -202,6 +210,10 @@ static BOOL LoadSettings(void)
     if (g_s.limitKind < LIMIT_NONE || g_s.limitKind > LIMIT_PACK || !g_s.limitMB) g_s.limitKind = LIMIT_NONE;
     if (g_s.limitDay < 1 || g_s.limitDay > 31) g_s.limitDay = 1;
     if (g_s.limitDays < 1 || g_s.limitDays > 60) g_s.limitDays = 30;
+    g_s.dock           = (int)RegReadDword(k, L"Dock", DOCK_NONE);
+    g_s.dockGap        = (int)RegReadDword(k, L"DockGap", DOCK_GAP);
+    if (g_s.dock < DOCK_NONE || g_s.dock > DOCK_START) g_s.dock = DOCK_NONE;
+    if (g_s.dockGap < 0 || g_s.dockGap > 8000) g_s.dockGap = DOCK_GAP;
     RegCloseKey(k);
     if (g_s.size < 0 || g_s.size > 2) g_s.size = 1;
     if (g_s.theme < 0 || g_s.theme > 2) g_s.theme = 0;
@@ -246,6 +258,8 @@ static void SaveSettings(void)
     RegWriteDword(k, L"LimitWarn", (DWORD)g_s.limitWarn);
     RegWriteDword(k, L"LimitAlertStart", (DWORD)g_s.limitAlertStart);
     RegWriteDword(k, L"LimitAlertLevel", (DWORD)g_s.limitAlertLevel);
+    RegWriteDword(k, L"Dock", (DWORD)g_s.dock);
+    RegWriteDword(k, L"DockGap", (DWORD)g_s.dockGap);
     RegDeleteValueW(k, L"UsageTrack");
     RegDeleteValueW(k, L"UsageShow");
     RegCloseKey(k);
@@ -891,12 +905,22 @@ static void EnsureOnScreen(HWND hwnd)
     if (!PositionVisible(r.left, r.top)) ResetPosition(hwnd);
 }
 
-/* Re-measure (size/DPI/layout change) while keeping the widget anchored to its nearest corner. */
+static void DockApply(HWND hwnd);
+
+/* Re-measure (size/DPI/layout change) while keeping the widget anchored to its nearest corner
+   (or, on the taskbar, in its place there). */
 static void Relayout(HWND hwnd)
 {
     RECT old;
     GetWindowRect(hwnd, &old);
     ComputeLayout();
+    if (g_s.dock) {
+        SetWindowPos(hwnd, NULL, 0, 0, g_w, g_h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        ApplyRegion(hwnd);
+        InvalidateRect(hwnd, NULL, FALSE);
+        DockApply(hwnd);
+        return;
+    }
     MONITORINFO mi = { sizeof(mi) };
     GetMonitorInfoW(MonitorFromRect(&old, MONITOR_DEFAULTTONEAREST), &mi);
     int cx = (old.left + old.right) / 2, cy = (old.top + old.bottom) / 2;
@@ -912,38 +936,225 @@ static void Relayout(HWND hwnd)
     SavePosition(hwnd);
 }
 
+/* ------------------------------------------------------------------------- */
+/* On the taskbar                                                            */
+/* ------------------------------------------------------------------------- */
+/* Docked, the widget keeps its place on the taskbar while the taskbar changes: it stays
+   next to the tray as apps add and remove tray icons, moves out of the way (just above
+   the taskbar) when app buttons need its space and comes back when they don't, and hides
+   with a taskbar that auto-hides. The position is worked out again 10 times a second from
+   cheap window positions; the list of buttons comes from taskbar.c when something moved. */
+
+static BOOL          g_moving;            /* the user is dragging the widget */
+static BOOL          g_dockHidden;        /* docked to a taskbar that is auto-hidden right now */
+static BOOL          g_dockOnBar = TRUE;  /* there is room on the taskbar (else it sits beside it) */
+static HWND          g_dockTb;            /* the taskbar, tray and task list seen last time ... */
+static RECT          g_dockBar, g_dockTray, g_dockTasks;
+static TaskbarItems *g_tbItems;           /* ... and the buttons on it, from taskbar.c */
+static LONG          g_tbAsked;           /* number of the latest request for them */
+static DWORD         g_tbAskedAt;         /* when (GetTickCount) */
+
+static void AskTaskbarItems(HWND tb)
+{
+    g_tbAsked = Taskbar_Read(tb);
+    g_tbAskedAt = GetTickCount();
+}
+
+/* Is the button list up to date for this taskbar (read after the last change)? */
+static BOOL TaskbarItemsFresh(const TaskbarInfo *t)
+{
+    return g_tbItems && g_tbItems->hwnd == t->hwnd && SUCCEEDED(g_tbItems->hr) && g_tbItems->seq >= g_tbAsked;
+}
+
+/* The first button of the taskbar (not a tray icon) that the span [from, from + len) along
+   the taskbar would cover, or NULL. */
+static const RECT *ButtonInTheWay(const TaskbarInfo *t, int from, int len)
+{
+    for (int i = 0; i < g_tbItems->count; i++) {
+        const RECT *b = &g_tbItems->items[i];
+        RECT on;
+        POINT c = { (b->left + b->right) / 2, (b->top + b->bottom) / 2 };
+        if (!IntersectRect(&on, b, &t->bar) || (!IsRectEmpty(&t->tray) && PtInRect(&t->tray, c))) continue;
+        int lo = t->vertical ? b->top : b->left, hi = t->vertical ? b->bottom : b->right;
+        if (lo < from + len && hi > from) return b;
+    }
+    return NULL;
+}
+
+/* Where the widget goes on (or, without room, beside) this taskbar. Returns TRUE on it.
+   Along the taskbar ("pos" is x, or y on a vertical one) it keeps its distance from the
+   tray (or from the start); a button in the way, like the weather on a left-aligned
+   Windows 11 taskbar, it slides past, as long as it stays in its own half. */
+static BOOL DockPosition(const TaskbarInfo *t, int *px, int *py)
+{
+    BOOL vert = t->vertical, fromTray = g_s.dock != DOCK_START;
+    int start = vert ? t->bar.top : t->bar.left, end = Taskbar_TrayStart(t);
+    int mid = vert ? (t->bar.top + t->bar.bottom) / 2 : (t->bar.left + t->bar.right) / 2;
+    int len = vert ? g_h : g_w, gap = S(g_s.dockGap);
+    int across = vert ? t->bar.right - t->bar.left : t->bar.bottom - t->bar.top;
+    int pos = fromTray ? end - gap - len : start + gap;
+    if (pos + len > end) pos = end - len;
+    if (pos < start) pos = start;
+
+    BOOL fits = (vert ? g_w : g_h) <= across + S(2);
+    if (fits && TaskbarItemsFresh(t)) {
+        const RECT *b;
+        for (int guard = 0; fits && guard < TASKBAR_MAX_ITEMS && (b = ButtonInTheWay(t, pos, len)) != NULL; guard++) {
+            pos = fromTray ? (vert ? b->top : b->left) - S(DOCK_GAP) - len : (vert ? b->bottom : b->right) + S(DOCK_GAP);
+            if (fromTray ? pos < mid : pos + len > mid) fits = FALSE;     /* no room in its half */
+        }
+        if (!fits) pos = fromTray ? end - gap - len : start + gap;     /* back to its spot, beside the taskbar */
+        if (pos + len > end) pos = end - len;
+        if (pos < start) pos = start;
+    } else if (fits) {
+        fits = g_dockOnBar;          /* until the buttons are read again, keep the last answer */
+    }
+
+    RECT w;
+    if (!vert) {
+        int y = t->bar.top + (t->bar.bottom - t->bar.top - g_h) / 2;
+        if (!fits) y = t->farEnd ? t->bar.top - S(6) - g_h : t->bar.bottom + S(6);   /* above a bottom taskbar */
+        SetRect(&w, pos, y, pos + g_w, y + g_h);
+    } else {
+        int x = t->bar.left + (t->bar.right - t->bar.left - g_w) / 2;
+        if (!fits) x = t->farEnd ? t->bar.left - S(6) - g_w : t->bar.right + S(6);   /* beside a side taskbar */
+        SetRect(&w, x, pos, x + g_w, pos + g_h);
+    }
+    if (w.right > t->mon.right) OffsetRect(&w, t->mon.right - w.right, 0);
+    if (w.bottom > t->mon.bottom) OffsetRect(&w, 0, t->mon.bottom - w.bottom);
+    if (w.left < t->mon.left) OffsetRect(&w, t->mon.left - w.left, 0);
+    if (w.top < t->mon.top) OffsetRect(&w, 0, t->mon.top - w.top);
+    *px = w.left;
+    *py = w.top;
+    return fits;
+}
+
+/* Puts a docked widget where it belongs now. Cheap: called 10 times a second. */
+static void DockApply(HWND hwnd)
+{
+    if (!g_s.dock || g_moving) return;
+    RECT wr;
+    TaskbarInfo t;
+    GetWindowRect(hwnd, &wr);
+    if (!Taskbar_ForMonitor(MonitorFromRect(&wr, MONITOR_DEFAULTTONEAREST), &t)) {
+        g_dockHidden = FALSE;        /* no taskbar there (Explorer restarting): stay put */
+        return;
+    }
+    /* the task list window moves when app buttons are added or removed (centred taskbar) */
+    RECT tasks = { 0 };
+    HWND tl = FindWindowExW(t.hwnd, NULL, L"ReBarWindow32", NULL);
+    if (tl) GetWindowRect(tl, &tasks);
+    if (t.hwnd != g_dockTb || !EqualRect(&t.bar, &g_dockBar) || !EqualRect(&t.tray, &g_dockTray) ||
+        !EqualRect(&tasks, &g_dockTasks)) {
+        g_dockTb = t.hwnd;
+        g_dockBar = t.bar;
+        g_dockTray = t.tray;
+        g_dockTasks = tasks;
+        AskTaskbarItems(t.hwnd);
+    }
+    g_dockHidden = t.hidden;
+    int x, y;
+    g_dockOnBar = DockPosition(&t, &x, &y);
+    ULONG_PTR state = g_dockOnBar ? 1 : 2;   /* for the Windows check */
+    if ((ULONG_PTR)GetPropW(hwnd, L"NetSpeedMeter.Dock") != state) SetPropW(hwnd, L"NetSpeedMeter.Dock", (HANDLE)state);
+    if (x != wr.left || y != wr.top) {
+        SetWindowPos(hwnd, NULL, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        SavePosition(hwnd);
+    }
+}
+
+/* Two rows taller than the taskbar: switch to one row, which fits. */
+static void FitTaskbar(HWND hwnd, const TaskbarInfo *t)
+{
+    if (!t->vertical && !g_s.oneLine && g_h > t->bar.bottom - t->bar.top) {
+        g_s.oneLine = 1;
+        ComputeLayout();
+        SetWindowPos(hwnd, NULL, 0, 0, g_w, g_h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE);
+        ApplyRegion(hwnd);
+        InvalidateRect(hwnd, NULL, FALSE);
+    }
+}
+
+static void StartDock(HWND hwnd, const TaskbarInfo *t, int mode, int gapPx)
+{
+    g_s.dock = mode;
+    g_s.dockGap = MulDiv(gapPx < 0 ? 0 : gapPx, 96, (int)g_dpi);
+    g_s.topMost = 1;                 /* the taskbar is always on top, so the widget must be too */
+    FitTaskbar(hwnd, t);
+    g_dockOnBar = TRUE;
+    g_dockTb = NULL;                 /* read the buttons again */
+    int x, y;
+    DockPosition(t, &x, &y);
+    SetWindowPos(hwnd, HWND_TOPMOST, x, y, g_w, g_h, SWP_NOACTIVATE);
+    DockApply(hwnd);
+    SavePosition(hwnd);
+}
+
+/* Dropped (or found at startup) with its middle on a taskbar: dock at that spot, keeping
+   its distance from the tray, or from the start of the taskbar if it is in the first half. */
+static BOOL DockWhereItIs(HWND hwnd)
+{
+    RECT r;
+    TaskbarInfo t;
+    GetWindowRect(hwnd, &r);
+    POINT c = { (r.left + r.right) / 2, (r.top + r.bottom) / 2 };
+    if (!Taskbar_AtPoint(c, &t) || t.hidden) return FALSE;
+    int end = Taskbar_TrayStart(&t);
+    if (!t.vertical) {
+        if (c.x > (t.bar.left + t.bar.right) / 2) StartDock(hwnd, &t, DOCK_TRAY, end - r.right);
+        else StartDock(hwnd, &t, DOCK_START, r.left - t.bar.left);
+    } else {
+        if (c.y > (t.bar.top + t.bar.bottom) / 2) StartDock(hwnd, &t, DOCK_TRAY, end - r.bottom);
+        else StartDock(hwnd, &t, DOCK_START, r.top - t.bar.top);
+    }
+    return TRUE;
+}
+
+/* While dragging over a taskbar: stay in its middle, never cover the tray, and snap to
+   the usual spot next to it. */
+static void DragOverTaskbar(RECT *r)
+{
+    TaskbarInfo t;
+    POINT c = { (r->left + r->right) / 2, (r->top + r->bottom) / 2 };
+    if (!Taskbar_AtPoint(c, &t) || t.hidden) return;
+    int w = r->right - r->left, h = r->bottom - r->top, end = Taskbar_TrayStart(&t);
+    if (!t.vertical) {
+        int right = r->right;
+        if (right > end || abs(end - S(DOCK_GAP) - right) < S(14)) right = end - S(DOCK_GAP);
+        if (right - w < t.bar.left) right = t.bar.left + w;
+        int top = t.bar.top + (t.bar.bottom - t.bar.top - h) / 2;
+        SetRect(r, right - w, top, right, top + h);
+    } else {
+        int bottom = r->bottom;
+        if (bottom > end || abs(end - S(DOCK_GAP) - bottom) < S(14)) bottom = end - S(DOCK_GAP);
+        if (bottom - h < t.bar.top) bottom = t.bar.top + h;
+        int left = t.bar.left + (t.bar.right - t.bar.left - w) / 2;
+        SetRect(r, left, bottom - h, left + w, bottom);
+    }
+}
+
+/* Menu > Move onto taskbar: next to the tray of the main taskbar. */
 static void MoveToTaskbar(HWND hwnd)
 {
-    HWND tb = FindWindowW(L"Shell_TrayWnd", NULL);
-    RECT tr;
-    if (!tb || !GetWindowRect(tb, &tr)) {
+    TaskbarInfo t;
+    HWND p = FindWindowW(L"Shell_TrayWnd", NULL);
+    if (!p || !Taskbar_ForMonitor(MonitorFromWindow(p, MONITOR_DEFAULTTONEAREST), &t)) {
         MessageBoxW(hwnd, L"Could not find the taskbar.", APP_NAME, MB_OK | MB_ICONWARNING);
         return;
     }
-    int tbw = tr.right - tr.left, tbh = tr.bottom - tr.top, x, y;
-    if (tbw >= tbh) {
-        if (!g_s.oneLine && g_h > tbh) {         /* two rows don't fit: switch to one row */
-            g_s.oneLine = 1;
-            ComputeLayout();
-            SetWindowPos(hwnd, NULL, 0, 0, g_w, g_h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE);
-            ApplyRegion(hwnd);
-        }
-        int right = tr.right - S(250);           /* fallback: leave room for tray + clock */
-        HWND tn = FindWindowExW(tb, NULL, L"TrayNotifyWnd", NULL);
-        RECT nr;
-        if (tn && GetWindowRect(tn, &nr) && nr.right > nr.left && nr.left > tr.left + tbw / 2)
-            right = nr.left - S(8);
-        x = right - g_w;
-        y = tr.top + (tbh - g_h) / 2;
-    } else {                                     /* vertical taskbar (Windows 10) */
-        x = tr.left + (tbw - g_w) / 2;
-        y = tr.bottom - S(220) - g_h;
-    }
-    g_s.topMost = 1;
+    StartDock(hwnd, &t, DOCK_TRAY, S(DOCK_GAP));
     g_s.showWidget = 1;
-    SetWindowPos(hwnd, HWND_TOPMOST, x, y, g_w, g_h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    ShowWindow(hwnd, SW_SHOWNOACTIVATE);
     InvalidateRect(hwnd, NULL, FALSE);
-    SavePosition(hwnd);
+}
+
+/* Menu > Move off the taskbar: back to the corner above it. */
+static void MoveOffTaskbar(HWND hwnd)
+{
+    g_s.dock = DOCK_NONE;
+    g_dockHidden = FALSE;
+    RemovePropW(hwnd, L"NetSpeedMeter.Dock");
+    ResetPosition(hwnd);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -1027,7 +1238,7 @@ static HWND TaskbarAboveUs(HWND hwnd)
 
 static void GuardTick(HWND hwnd)
 {
-    BOOL want = g_s.showWidget;
+    BOOL want = g_s.showWidget && !(g_s.dock && g_dockHidden);
     if (want && g_s.hideFullscreen &&
         FullscreenOnMonitor(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)))
         want = FALSE;
@@ -1036,7 +1247,7 @@ static void GuardTick(HWND hwnd)
     if (want && !vis) ShowWindow(hwnd, SW_SHOWNOACTIVATE);
     else if (!want && vis) ShowWindow(hwnd, SW_HIDE);
 
-    if (want && g_s.topMost) {
+    if (want && (g_s.topMost || g_s.dock)) {
         HWND tb = TaskbarAboveUs(hwnd);
         HWND after = NULL;
         if (tb) {
@@ -2291,8 +2502,9 @@ static void OnCommand(HWND hwnd, UINT cmd)
     case IDM_USAGE_STATS:   OpenUsageWindow(); break;
     case IDM_USAGE_LIMIT:   EditDataLimit(hwnd); break;
     case IDM_USAGE_WINDOWS: ShellExecuteW(NULL, L"open", L"ms-settings:datausage", NULL, NULL, SW_SHOWNORMAL); break;
-    case IDM_TASKBAR:    MoveToTaskbar(hwnd); break;
-    case IDM_RESETPOS:   g_s.showWidget = 1; ResetPosition(hwnd); GuardTick(hwnd); break;
+    case IDM_TASKBAR:    if (g_s.dock) MoveOffTaskbar(hwnd); else MoveToTaskbar(hwnd); break;
+    case IDM_TASKBAR_ON: MoveToTaskbar(hwnd); break;
+    case IDM_RESETPOS:   g_s.showWidget = 1; MoveOffTaskbar(hwnd); GuardTick(hwnd); break;
     case IDM_RESETTOTALS: g_totalDown = g_totalUp = 0; TrayUpdate(); break;
     case IDM_ABOUT:      ShowAbout(hwnd); break;
     case IDM_UPDATE_INSTALL: StartUpdate(hwnd, TRUE); break;
@@ -2346,7 +2558,8 @@ static void ShowMenu(HWND hwnd)
         AppendMenuW(m, MF_SEPARATOR, 0, NULL);
     }
     AddCheck(m, IDM_SHOW, L"Show widget", g_s.showWidget);
-    AddCheck(m, IDM_TOPMOST, L"Always on top", g_s.topMost);
+    AddCheck(m, IDM_TOPMOST, L"Always on top", g_s.topMost || g_s.dock);
+    if (g_s.dock) EnableMenuItem(m, IDM_TOPMOST, MF_BYCOMMAND | MF_GRAYED);   /* on the taskbar it must be */
     AddCheck(m, IDM_LOCK, L"Lock position", g_s.locked);
     AddCheck(m, IDM_FULLSCREEN, L"Hide during full-screen apps", g_s.hideFullscreen);
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
@@ -2397,7 +2610,7 @@ static void ShowMenu(HWND hwnd)
     AppendMenuW(md, MF_STRING, IDM_USAGE_WINDOWS, L"Windows data usage settings");
     AppendMenuW(m, MF_POPUP, (UINT_PTR)md, L"Data usage");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
-    AppendMenuW(m, MF_STRING, IDM_TASKBAR, L"Move onto taskbar");
+    AppendMenuW(m, MF_STRING, IDM_TASKBAR, g_s.dock ? L"Move off the taskbar" : L"Move onto taskbar");
     AppendMenuW(m, MF_STRING, IDM_RESETPOS, L"Reset position");
     AppendMenuW(m, MF_STRING, IDM_RESETTOTALS, L"Reset session totals");
     AppendMenuW(m, MF_SEPARATOR, 0, NULL);
@@ -2467,7 +2680,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             TrayUpdate();
             RefreshUsageWindow(FALSE);
             UsageTick();
+            /* on the taskbar: read its buttons every few seconds as well (a new app button on a
+               left-aligned taskbar moves no window that DockApply watches) */
+            if (g_s.dock && g_dockTb && IsWindowVisible(hwnd) && GetTickCount() - g_tbAskedAt > 3000)
+                AskTaskbarItems(g_dockTb);
         } else if (wp == TIMER_GUARD) {
+            DockApply(hwnd);
             GuardTick(hwnd);
         } else if (wp == TIMER_UPDATE) {
             Update_CheckAsync(FALSE);
@@ -2505,8 +2723,18 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         ShowMenu(hwnd);
         return 0;
 
+    case WM_ENTERSIZEMOVE:
+        g_moving = TRUE;
+        return 0;
+
     case WM_MOVING: {
         RECT *r = (RECT *)lp;
+        POINT mid = { (r->left + r->right) / 2, (r->top + r->bottom) / 2 };
+        TaskbarInfo over;
+        if (Taskbar_AtPoint(mid, &over) && !over.hidden) {   /* over a taskbar: line up on it */
+            DragOverTaskbar(r);
+            return TRUE;
+        }
         MONITORINFO mi = { sizeof(mi) };
         GetMonitorInfoW(MonitorFromRect(r, MONITOR_DEFAULTTONEAREST), &mi);
         int snap = S(10), w = r->right - r->left, h = r->bottom - r->top;
@@ -2522,7 +2750,13 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     }
 
     case WM_EXITSIZEMOVE:
-        SavePosition(hwnd);
+        g_moving = FALSE;
+        if (!DockWhereItIs(hwnd)) {          /* dropped on a taskbar: stay there; elsewhere: free */
+            g_s.dock = DOCK_NONE;
+            g_dockHidden = FALSE;
+            RemovePropW(hwnd, L"NetSpeedMeter.Dock");
+            SavePosition(hwnd);
+        }
         return 0;
 
     case WM_DPICHANGED: {
@@ -2532,11 +2766,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         SetWindowPos(hwnd, NULL, r->left, r->top, g_w, g_h, SWP_NOZORDER | SWP_NOACTIVATE);
         ApplyRegion(hwnd);
         InvalidateRect(hwnd, NULL, FALSE);
+        DockApply(hwnd);
         return 0;
     }
 
     case WM_DISPLAYCHANGE:
-        EnsureOnScreen(hwnd);
+        if (g_s.dock) DockApply(hwnd); else EnsureOnScreen(hwnd);
         return 0;
 
     case WM_SETTINGCHANGE:
@@ -2545,8 +2780,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             EnableDarkMenus();                 /* menus follow the new dark/light setting */
             InvalidateRect(hwnd, NULL, FALSE);
             RefreshUsageWindow(TRUE);
-        } else if (wp == SPI_SETWORKAREA) {
-            EnsureOnScreen(hwnd);
+        } else if (wp == SPI_SETWORKAREA) {   /* the taskbar moved, resized or changed auto-hide */
+            if (g_s.dock) DockApply(hwnd); else EnsureOnScreen(hwnd);
         }
         return 0;
 
@@ -2597,6 +2832,18 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_COMMAND:
         if (!lp) OnCommand(hwnd, LOWORD(wp));   /* a menu command (lParam is 0, not a control) */
         return 0;
+
+    case WM_APP_TASKBAR: {                 /* the buttons on the taskbar, from taskbar.c */
+        TaskbarItems *items = (TaskbarItems *)lp;
+        if (!items) return 0;
+        if (g_tbItems) HeapFree(GetProcessHeap(), 0, g_tbItems);
+        g_tbItems = items;
+        ULONG_PTR seen = SUCCEEDED(items->hr) ? (ULONG_PTR)items->count + 1 : 0;   /* for the Windows check */
+        if ((ULONG_PTR)GetPropW(hwnd, L"NetSpeedMeter.TaskbarItems") != seen)
+            SetPropW(hwnd, L"NetSpeedMeter.TaskbarItems", (HANDLE)seen);
+        DockApply(hwnd);
+        return 0;
+    }
 
     case WM_APP_USAGE: {
         SysUsage *r = (SysUsage *)lp;
@@ -2652,6 +2899,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         RemovePropW(hwnd, L"NetSpeedMeter.UsageToday");
         RemovePropW(hwnd, L"NetSpeedMeter.UsageStep");
         RemovePropW(hwnd, L"NetSpeedMeter.UsageLeftOut");
+        RemovePropW(hwnd, L"NetSpeedMeter.Dock");
+        RemovePropW(hwnd, L"NetSpeedMeter.TaskbarItems");
         if (g_trayAdded) {
             g_nid.uFlags = 0;
             Shell_NotifyIconW(NIM_DELETE, &g_nid);
@@ -2663,6 +2912,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     default:
         if (msg == g_msgTaskbarCreated && g_msgTaskbarCreated) {   /* Explorer restarted */
             TrayAdd(hwnd);
+            g_dockTb = NULL;                   /* a new taskbar: read its buttons again */
+            DockApply(hwnd);
             return 0;
         }
         break;
@@ -2756,6 +3007,9 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE hPrev, PWSTR cmdLine, int nShow)
     if (!g_s.hasPos || !PositionVisible(x, y)) DefaultPosition(&x, &y);
     SetWindowPos(g_hwnd, NULL, x, y, g_w, g_h, SWP_NOZORDER | SWP_NOACTIVATE);
     ApplyRegion(g_hwnd);
+    Taskbar_StartReader(g_hwnd, WM_APP_TASKBAR);
+    if (g_s.dock) DockApply(g_hwnd);       /* (at logon the taskbar may come later: the timer places it then) */
+    else DockWhereItIs(g_hwnd);            /* left on a taskbar by an older version, which didn't keep it there */
     SetLayeredWindowAttributes(g_hwnd, 0, (BYTE)(g_s.opacity * 255 / 100), LWA_ALPHA);
 
     Update_Init(g_hwnd, WM_APP_UPDATE, WM_APP_DOWNLOAD);

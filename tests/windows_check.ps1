@@ -241,11 +241,11 @@ function Get-WindowsToday {
                 $script:psFailed = $true
             }
         }
-        Note ("{0} PowerShell: {1} networks. {2}" -f $script:svcText, $all.Count, ($seen -join '; '))
+        $script:psText = "{0} PowerShell: {1} networks. {2}" -f $script:svcText, $all.Count, ($seen -join '; ')
         if ($script:psFailed) { return $null }
         return $total
     } catch {
-        Note "PowerShell could not read Windows' records: $($_.Exception.Message)"
+        $script:psText = "PowerShell could not read Windows' records: $($_.Exception.Message)"
         return $null
     }
 }
@@ -323,14 +323,14 @@ $winToday = Get-WindowsToday
 if ($null -eq $hr) { Fail 'The app did not finish reading Windows'' data usage records.' }
 elseif ($hr -ne 0) {
     $code = '0x{0:X8}' -f $hr
-    Note "The app: $profiles networks, $leftOut virtual left out (expected $expectedLeftOut`: $($script:virtualNames)), error $code at step $step."
+    Note "The app: $profiles networks, $leftOut virtual left out (expected $expectedLeftOut`: $($script:virtualNames)), error $code at step $step. $($script:psText)"
     if ($null -ne $winToday) { Fail "The app could not read Windows' records (error $code), but PowerShell could." }
     else { Warn "Windows' data usage records are not available on this runner (app error $code); the app shows a message instead." }
 } else {
     $appToday = [uint64] [int64] [Win]::GetProp($w, 'NetSpeedMeter.UsageToday')
-    Note ("The app read Windows' records: {0} networks ({1} virtual left out), today {2:N1} MB." -f $profiles, $leftOut, ($appToday / 1MB))
+    $psToday = if ($null -ne $winToday) { " PowerShell reads today as {0:N1} MB." -f ($winToday / 1MB) } else { '' }
+    Note ("The app read Windows' records: {0} networks ({1} virtual left out), today {2:N1} MB.{3} {4}" -f $profiles, $leftOut, ($appToday / 1MB), $psToday, $script:psText)
     if ($null -ne $winToday) {
-        Note ("PowerShell reads today as {0:N1} MB." -f ($winToday / 1MB))
         $diff = [math]::Abs([double] $winToday - [double] $appToday)
         if ($diff -gt [math]::Max(5MB, 0.2 * $winToday)) { Fail "Today's total differs from Windows: app $appToday, Windows $winToday bytes." }
     }
@@ -446,7 +446,138 @@ if ($problems) { foreach ($x in $problems) { Fail "Data limit - $x." } }
 $limitText = if ($problems) { 'Data limit: see the errors.' } else { 'Data limit: the dialog refuses a wrong amount, saves a 1.5 GB pack for 7 days, shows it again and removes it.' }
 Note "$offText $limitText $($script:limitFit) With the limit, $($script:usageText)"
 
-# --- 4. clicking the taskbar must not hide a widget that sits on it ------------
+# --- 4. on the taskbar: next to the tray, out of the way of app buttons ------------
+# The widget is put on the taskbar the way the menu does (command 151). Then the taskbar
+# changes under it, as it does when apps start: Explorer restarts with more room, apps add
+# tray icons, and app windows open until their buttons need the widget's place.
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
+$btnCond = New-Object System.Windows.Automation.PropertyCondition(
+    [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+function Get-Dock([IntPtr] $w) {
+    $tb = [Win]::Find('Shell_TrayWnd')
+    $t = Get-Rect $tb
+    $tn = [Win]::FindChild($tb, 'TrayNotifyWnd')
+    $trayLeft = if ($tn -ne [IntPtr]::Zero) { (Get-Rect $tn).Left } else { $t.Right }
+    $r = Get-Rect $w
+    $cover = @(); $n = 0
+    try {
+        foreach ($e in [System.Windows.Automation.AutomationElement]::FromHandle($tb).FindAll('Descendants', $btnCond)) {
+            $b = $e.Current.BoundingRectangle
+            if ($b.IsEmpty -or $b.Width -le 0 -or ($b.Left + $b.Width / 2) -ge $trayLeft) { continue }
+            $n++
+            if ($b.Left -lt $r.Right -and $b.Right -gt $r.Left -and $b.Top -lt $r.Bottom -and $b.Bottom -gt $r.Top) { $cover += $e.Current.Name }
+        }
+    } catch { $cover += "UI Automation error: $($_.Exception.Message)" }
+    [pscustomobject] @{
+        State = [int64] [Win]::GetProp($w, 'NetSpeedMeter.Dock')            # 1 on the taskbar, 2 beside it
+        Items = [int64] [Win]::GetProp($w, 'NetSpeedMeter.TaskbarItems') - 1
+        OnBar = $r.Top -ge $t.Top -and $r.Bottom -le $t.Bottom
+        Above = $r.Bottom -le $t.Top
+        Gap = $trayLeft - $r.Right; TrayLeft = $trayLeft; Left = $r.Left; Buttons = $n; Cover = $cover
+    }
+}
+# Waits (up to $ms) until the widget is placed right: on the taskbar next to the tray
+# without covering a button, or just above it. Returns how long that took, or -1.
+function Wait-Placed([IntPtr] $w, [int] $ms = 6000) {
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        [System.Windows.Forms.Application]::DoEvents()
+        $d = Get-Dock $w
+        $ok = $d.Cover.Count -eq 0 -and (($d.State -eq 1 -and $d.OnBar -and $d.Gap -ge 4 -and $d.Gap -le 8) -or ($d.State -eq 2 -and $d.Above))
+        if ($ok) { return [int] $sw.ElapsedMilliseconds }
+        Start-Sleep -Milliseconds 50
+    } while ($sw.ElapsedMilliseconds -lt $ms)
+    return -1
+}
+function Describe($d) {
+    $where = if ($d.State -eq 1) { "on the taskbar $($d.Gap) px from the tray" } elseif ($d.State -eq 2) { 'just above the taskbar' } else { 'not docked' }
+    $c = if ($d.Cover.Count) { ", covering $($d.Cover -join ', ')" } else { '' }
+    "$where$c ($($d.Items) items read)"
+}
+$adv = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
+function Restart-Explorer {
+    Get-Process explorer -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Sleep -Seconds 2
+    for ($i = 0; $i -lt 40 -and [Win]::Find('Shell_TrayWnd') -eq [IntPtr]::Zero; $i++) {
+        if ($i -eq 10) { Start-Process explorer.exe }
+        Start-Sleep -Milliseconds 500
+    }
+    Start-Sleep -Seconds 5                                      # let the taskbar settle
+}
+
+Set-Settings @{ Theme = 2; OneLine = 0; ShowUsage = 1; LimitKind = 0; HasPos = 0; Dock = 0; TopMost = 1; ShowWidget = 1; HideFullscreen = 1 }
+$p = Start-App
+$w = [Win]::Find('NetSpeedMeterWidget')
+$steps = @()
+[Win]::PostMessage($w, 0x0111, [IntPtr] 151, [IntPtr]::Zero) | Out-Null      # Move onto taskbar
+Start-Sleep -Milliseconds 500
+$ms = Wait-Placed $w
+$d = Get-Dock $w
+$steps += "Crowded taskbar ($($d.Buttons) buttons): $(Describe $d)"
+if ($ms -lt 0) { Fail "Taskbar - put on a crowded taskbar, the widget is $(Describe $d)." }
+
+# more room, as many people have it: no search box, no task view, left-aligned, one button per window
+New-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search' -Name SearchboxTaskbarMode -Value 0 -PropertyType DWord -Force | Out-Null
+foreach ($v in @{ ShowTaskViewButton = 0; TaskbarAl = 0; TaskbarGlomLevel = 2 }.GetEnumerator()) {
+    New-ItemProperty $adv -Name $v.Key -Value $v.Value -PropertyType DWord -Force | Out-Null
+}
+Restart-Explorer
+$ms = Wait-Placed $w 8000
+$d = Get-Dock $w
+$steps += "after Explorer restarted with more room: $(Describe $d)"
+if ($ms -lt 0 -or $d.State -ne 1) { Fail "Taskbar - after Explorer restarted with room on the taskbar, the widget is $(Describe $d)." }
+
+# three apps add tray icons (shown on the taskbar, as Settings > Taskbar > Other system tray icons does)
+$icons = @()
+for ($i = 0; $i -lt 3; $i++) {
+    $ni = New-Object System.Windows.Forms.NotifyIcon
+    $ni.Icon = [System.Drawing.SystemIcons]::Information; $ni.Text = "Test app $i"; $ni.Visible = $true
+    $icons += $ni
+}
+for ($k = 0; $k -lt 15; $k++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100 }
+Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue | ForEach-Object { Set-ItemProperty $_.PSPath -Name IsPromoted -Value 1 -Type DWord }
+foreach ($ni in $icons) { $ni.Visible = $false }
+Start-Sleep -Milliseconds 300
+$trayBefore = (Get-Dock $w).TrayLeft
+foreach ($ni in $icons) { $ni.Visible = $true }
+$sw = [Diagnostics.Stopwatch]::StartNew()
+while ((Get-Dock $w).TrayLeft -eq $trayBefore -and $sw.ElapsedMilliseconds -lt 3000) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 20 }
+$ms = Wait-Placed $w
+$d = Get-Dock $w
+$grew = $trayBefore - $d.TrayLeft
+$steps += "3 tray icons added (tray $grew px wider): followed in $ms ms, $(Describe $d)"
+if ($grew -le 0) { Warn 'Taskbar - the test tray icons did not show on the taskbar.' }
+elseif ($ms -lt 0 -or $d.State -ne 1) { Fail "Taskbar - after 3 tray icons were added, the widget is $(Describe $d)." }
+foreach ($ni in $icons) { $ni.Visible = $false; $ni.Dispose() }
+Start-Sleep -Milliseconds 300
+$ms = Wait-Placed $w
+$d = Get-Dock $w
+$steps += "icons removed: back in $ms ms"
+if ($ms -lt 0 -or $d.State -ne 1) { Fail "Taskbar - after the tray icons went away, the widget is $(Describe $d)." }
+
+# app windows open until their buttons need the widget's place, then close again
+$opened = 0; $aside = 0
+for ($i = 1; $i -le 8 -and -not $aside; $i++) {
+    Start-Process notepad
+    $opened = $i
+    Start-Sleep -Milliseconds 800
+    $ms = Wait-Placed $w 6000
+    $d = Get-Dock $w
+    if ($ms -lt 0) { Fail "Taskbar - with $i more app windows open, the widget is $(Describe $d)."; break }
+    if ($d.State -eq 2) { $aside = $i }
+}
+$what = if ($aside) { "with $aside more app windows it moved above the taskbar, covering nothing" } else { "$opened more app windows still left room" }
+$steps += $what
+Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep -Seconds 1
+$ms = Wait-Placed $w 8000
+$d = Get-Dock $w
+$steps += "windows closed: $(Describe $d)"
+if ($aside -and ($ms -lt 0 -or $d.State -ne 1)) { Fail "Taskbar - after the app windows closed, the widget is $(Describe $d)." }
+Stop-App $p
+Note ('Taskbar: ' + ($steps -join '; ') + '.')
+
+# --- 5. clicking the taskbar must not hide a widget that sits on it ------------
 # The released version (from GitHub) is measured too, to show the difference.
 function Measure-TaskbarClick([string] $exePath) {
     $tb = [Win]::Find('Shell_TrayWnd')
@@ -498,7 +629,7 @@ else {
     if ($after.Max -gt 60) { Fail "The widget stays hidden behind the taskbar for $($after.Max) ms after a click." }
 }
 
-# --- 5. the Start menu must not hide the widget; a full-screen app still does ---
+# --- 6. the Start menu must not hide the widget; a full-screen app still does ---
 Add-Type -AssemblyName System.Windows.Forms
 function Test-StartAndFullScreen([string] $exePath) {
     Set-Settings @{ HideFullscreen = 1; ShowUsage = 0; OneLine = 1; TopMost = 1; ShowWidget = 1 }
@@ -536,7 +667,7 @@ Note ("Start menu open ({0} in front): widget {1} now, {2} in the released versi
 if (-not $new2.WithStart) { Fail 'The widget hides while the Start menu is open.' }
 if ($new2.FsFront -and $new2.WithFs) { Fail 'The widget stays visible over a full-screen window.' }
 
-# --- 6. the installer: install, update, uninstall --------------------------------
+# --- 7. the installer: install, update, uninstall --------------------------------
 if ($Setup) {
     $Setup = (Resolve-Path $Setup).Path
     $inst = Join-Path $env:LOCALAPPDATA 'Programs\NetSpeedMeter'
