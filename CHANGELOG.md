@@ -9,6 +9,8 @@ and moves these notes into it for you. Details: [docs/RELEASING.md](docs/RELEASI
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-12
+
 ### Changed
 - **On the taskbar, the widget now keeps out of the way.** It used to stay where it was put, so tray icons of apps that started later ended up under it. Now it:
   - stays right next to the tray icons, moving over as apps add or remove theirs;
